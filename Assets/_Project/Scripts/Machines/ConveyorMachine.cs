@@ -25,7 +25,7 @@ namespace BillionCansFactory.Machines
         {
             running = value;
             if (!running) SetStatus(Core.MachineStatus.Disabled);
-            else SetStatus(MachineStatus.Idle);
+            else SetStatus(Core.MachineStatus.Idle);
         }
 
         protected override MachinePort CreateInputPort() =>

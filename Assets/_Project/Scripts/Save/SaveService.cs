@@ -33,7 +33,8 @@ namespace BillionCansFactory.Save
                 File.WriteAllText(TempPath, json);
                 if (File.Exists(SavePath))
                     File.Copy(SavePath, BackupPath, overwrite: true);
-                File.Move(TempPath, SavePath, overwrite: true);
+                if (File.Exists(SavePath)) File.Delete(SavePath);
+                File.Move(TempPath, SavePath);
                 return true;
             }
             catch (Exception e)

@@ -146,13 +146,13 @@ namespace BillionCansFactory.UI
                 new Color(0.5f, 0.2f, 0.2f, 0.95f), Close);
 
             float y = -120f;
-            _sensitivityValue = SliderRow(panel, "Touch Sensitivity", y,
+            _sensitivityValue = SliderRow(panel.transform, "Touch Sensitivity", y,
                 0.1f, 5f, GameSettings.TouchSensitivity, ApplySensitivity);
             y -= 70f;
-            _volumeValue = SliderRow(panel, "Volume", y,
+            _volumeValue = SliderRow(panel.transform, "Volume", y,
                 0f, 1f, GameSettings.MasterVolume, ApplyVolume);
             y -= 70f;
-            ToggleRow(panel, "Invert camera Y", y, GameSettings.InvertY, value =>
+            ToggleRow(panel.transform, "Invert camera Y", y, GameSettings.InvertY, value =>
             {
                 GameSettings.InvertY = value;
                 var camera = FindObjectOfType<FirstPersonCamera>();
@@ -160,26 +160,26 @@ namespace BillionCansFactory.UI
                 GameSettings.SaveToPlayerPrefs();
             });
             y -= 70f;
-            ToggleRow(panel, "Haptics", y, GameSettings.HapticsEnabled, value =>
+            ToggleRow(panel.transform, "Haptics", y, GameSettings.HapticsEnabled, value =>
             {
                 GameSettings.HapticsEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
             y -= 70f;
-            ToggleRow(panel, "Camera shake", y, GameSettings.CameraShakeEnabled, value =>
+            ToggleRow(panel.transform, "Camera shake", y, GameSettings.CameraShakeEnabled, value =>
             {
                 GameSettings.CameraShakeEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
             y -= 70f;
-            ToggleRow(panel, "Mute all sound", y, GameSettings.Muted, value =>
+            ToggleRow(panel.transform, "Mute all sound", y, GameSettings.Muted, value =>
             {
                 GameSettings.Muted = value;
                 AudioManager.ApplyMute();
                 GameSettings.SaveToPlayerPrefs();
             });
             y -= 90f;
-            QualityRow(panel, y);
+            QualityRow(panel.transform, y);
 
             _root.SetActive(false);
         }
