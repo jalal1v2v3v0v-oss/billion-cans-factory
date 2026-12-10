@@ -1,0 +1,41 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/android-apk.yml'
+jobs:
+  build-android:
+    name: Build APK with Unity 6.3 LTS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: UnityLibrary-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            UnityLibrary-Android-
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: .
+          unityVersion: 6000.3.30f1
+          targetPlatform: Android
+          buildMethod: BillionCansFactory.Editor.CIAndroidBuild.Build
+          buildsPath: build
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Billion-Cans-Factory-APK
+          path: build/Android/BillionCansFactory.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,29 @@
+# Unity-generated — never commit these
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]serSettings/
+*.csproj
+*.unityproj
+*.sln
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+sysinfo.txt
+# OS
+.DS_Store
+Thumbs.db
+
+# Release keystore and passwords — NEVER commit. Back it up separately.
+*.keystore
+*.jks

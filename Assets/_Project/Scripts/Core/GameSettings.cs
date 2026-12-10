@@ -1,0 +1,76 @@
+using BillionCansFactory.Save;
+using UnityEngine;
+
+namespace BillionCansFactory.Core
+{
+    /// <summary>
+    /// Phase E: the single runtime source of truth for player settings.
+    /// Persisted in PlayerPrefs (the standard Unity store for settings,
+    /// separate from the game save) and kept in sync with SaveData:
+    /// loading a game save overrides these values with the save's, and
+    /// saving the game writes these values into the save. Defaults are
+    /// the guide's (section 7): touch sensitivity 1, haptics and camera
+    /// shake on, medium quality.
+    /// </summary>
+    public static class GameSettings
+    {
+        public static float TouchSensitivity = 1f;
+        public static bool InvertY;
+        public static bool HapticsEnabled = true;
+        public static bool CameraShakeEnabled = true;
+        public static bool Muted;
+        public static float MasterVolume = 1f;
+        public static int QualityLevel = 1; // 0 Low, 1 Medium, 2 High
+
+        private const string Prefix = "bcf_settings_";
+
+        public static void LoadFromPlayerPrefs()
+        {
+            TouchSensitivity = PlayerPrefs.GetFloat(Prefix + "touchSensitivity", 1f);
+            InvertY = PlayerPrefs.GetInt(Prefix + "invertY", 0) == 1;
+            HapticsEnabled = PlayerPrefs.GetInt(Prefix + "haptics", 1) == 1;
+            CameraShakeEnabled = PlayerPrefs.GetInt(Prefix + "cameraShake", 1) == 1;
+            Muted = PlayerPrefs.GetInt(Prefix + "muted", 0) == 1;
+            MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", 1f);
+            QualityLevel = PlayerPrefs.GetInt(Prefix + "quality", 1);
+        }
+
+        public static void SaveToPlayerPrefs()
+        {
+            PlayerPrefs.SetFloat(Prefix + "touchSensitivity", TouchSensitivity);
+            PlayerPrefs.SetInt(Prefix + "invertY", InvertY ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "haptics", HapticsEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "cameraShake", CameraShakeEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "muted", Muted ? 1 : 0);
+            PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
+            PlayerPrefs.SetInt(Prefix + "quality", QualityLevel);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Override with a loaded save's settings (the save is newer).</summary>
+        public static void LoadFrom(SaveData data)
+        {
+            if (data == null) return;
+            TouchSensitivity = data.touchSensitivity;
+            InvertY = data.invertY;
+            HapticsEnabled = data.hapticsEnabled;
+            CameraShakeEnabled = data.cameraShakeEnabled;
+            Muted = data.muted;
+            MasterVolume = data.masterVolume;
+            QualityLevel = data.qualityLevel;
+        }
+
+        /// <summary>Write current settings into a save snapshot.</summary>
+        public static void WriteTo(SaveData data)
+        {
+            if (data == null) return;
+            data.touchSensitivity = TouchSensitivity;
+            data.invertY = InvertY;
+            data.hapticsEnabled = HapticsEnabled;
+            data.cameraShakeEnabled = CameraShakeEnabled;
+            data.muted = Muted;
+            data.masterVolume = MasterVolume;
+            data.qualityLevel = QualityLevel;
+        }
+    }
+}

@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+using BillionCansFactory.Core;
+using BillionCansFactory.Factory;
+using BillionCansFactory.Machines;
+using BillionCansFactory.Player;
+using UnityEngine;
+
+namespace BillionCansFactory.Economy
+{
+    /// <summary>
+    /// Phase D: turns upgrade LEVELS (UpgradeService) into real effects.
+    /// The service only stores levels and charges coins; this applier
+    /// owns the catalog and applies every effect — after a purchase and
+    /// after a save load (levels are restored first, then ApplyAll runs).
+    ///
+    /// Catalog (created in code, like MissionTracker's chain):
+    ///   bag_capacity      +5 bag slots / level    (base 50)
+    ///   move_speed        +0.5 m/s walk & run    (base 80)
+    ///   processing_speed  +10% machine speed     (base 100)
+    ///   machine_capacity  +2 buffer slots / port (base 120)
+    ///   conveyor_speed    +15% belt speed        (base 90)
+    ///   sell_price        +10% sell price        (base 150)
+    /// Every line: max level 5, cost growth x1.6 per level.
+    /// </summary>
+    public class UpgradeApplier : MonoBehaviour
+    {
+        private const int BaseBagCapacity = 10;
+        private const float BaseWalkSpeed = 4.5f;
+        private const float BaseRunSpeed = 7f;
+
+        private UpgradeService _upgrades;
+        private PlayerInventory _inventory;
+        private PlayerController _controller;
+        private readonly List<UpgradeDefinition> _catalog = new List<UpgradeDefinition>();
+        private readonly List<MachineBase> _machines = new List<MachineBase>();
+
+        public IReadOnlyList<UpgradeDefinition> Catalog => _catalog;
+
+        private void Awake()
+        {
+            _upgrades = ServiceRegistry.Get<UpgradeService>();
+            BuildCatalog();
+        }
+
+        public void BindPlayer(PlayerInventory inventory, PlayerController controller)
+        {
+            _inventory = inventory;
+            _controller = controller;
+        }
+
+        public void RegisterMachines(IEnumerable<MachineBase> machines)
+        {
+            _machines.Clear();
+            if (machines != null) _machines.AddRange(machines);
+        }
+
+        /// <summary>Apply every owned level. Call after a purchase and after a save load.</summary>
+        public void ApplyAll()
+        {
+            if (_upgrades == null) return;
+            foreach (var def in _catalog) Apply(def, _upgrades.GetLevel(def));
+        }
+
+        private void Apply(UpgradeDefinition def, int level)
+        {
+            if (def == null) return;
+            switch (def.kind)
+            {
+                case UpgradeKind.BagCapacity:
+                    _inventory?.SetCapacity(BaseBagCapacity + (int)(level * def.effectPerLevel));
+                    break;
+                case UpgradeKind.MoveSpeed:
+                    _controller?.SetMoveSpeed(
+                        BaseWalkSpeed + level * def.effectPerLevel,
+                        BaseRunSpeed + level * def.effectPerLevel);
+                    break;
+                case UpgradeKind.ProcessingSpeed:
+                    MachineBase.GlobalSpeedMultiplier = 1f + level * def.effectPerLevel;
+                    break;
+                case UpgradeKind.MachineCapacity:
+                    int extra = (int)(level * def.effectPerLevel);
+                    foreach (var machine in _machines) machine.ApplyBufferCapacity(extra);
+                    break;
+                case UpgradeKind.ConveyorSpeed:
+                    ConveyorMachine.BeltSpeedMultiplier = 1f + level * def.effectPerLevel;
+                    break;
+                case UpgradeKind.SellPrice:
+                    EconomyService.SellPriceMultiplier = 1f + level * def.effectPerLevel;
+                    break;
+            }
+        }
+
+        private void BuildCatalog()
+        {
+            _catalog.Add(CreateDefinition("bag_capacity", "Bigger Bag", UpgradeKind.BagCapacity, 5, 50, 5f));
+            _catalog.Add(CreateDefinition("move_speed", "Faster Legs", UpgradeKind.MoveSpeed, 5, 80, 0.5f));
+            _catalog.Add(CreateDefinition("processing_speed", "Faster Machines", UpgradeKind.ProcessingSpeed, 5, 100, 0.1f));
+            _catalog.Add(CreateDefinition("machine_capacity", "Bigger Buffers", UpgradeKind.MachineCapacity, 5, 120, 2f));
+            _catalog.Add(CreateDefinition("conveyor_speed", "Faster Belts", UpgradeKind.ConveyorSpeed, 5, 90, 0.15f));
+            _catalog.Add(CreateDefinition("sell_price", "Better Prices", UpgradeKind.SellPrice, 5, 150, 0.1f));
+        }
+
+        private static UpgradeDefinition CreateDefinition(string id, string name, UpgradeKind kind,
+            int maxLevel, long baseCost, float effectPerLevel)
+        {
+            var def = ScriptableObject.CreateInstance<UpgradeDefinition>();
+            def.upgradeId = id;
+            def.displayName = name;
+            def.kind = kind;
+            def.maxLevel = maxLevel;
+            def.baseCost = baseCost;
+            def.costGrowth = 1.6f;
+            def.effectPerLevel = effectPerLevel;
+            return def;
+        }
+    }
+}

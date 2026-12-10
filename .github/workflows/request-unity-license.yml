@@ -1,0 +1,17 @@
+name: Request Unity Personal License
+on:
+  workflow_dispatch:
+jobs:
+  request-license:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request manual activation file
+        id: activation
+        uses: game-ci/unity-request-activation-file@v2
+        with:
+          unityVersion: 6000.3.30f1
+      - name: Upload activation file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Activation-File
+          path: ${{ steps.activation.outputs.filePath }}

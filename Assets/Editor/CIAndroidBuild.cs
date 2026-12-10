@@ -1,0 +1,130 @@
+using System.IO;
+using BillionCansFactory.Core;
+using BillionCansFactory.Save;
+using BillionCansFactory.UI;
+using BillionCansFactory.World;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace BillionCansFactory.Editor
+{
+    /// <summary>CI entry point used by GameCI to generate required scenes and build an Android APK.</summary>
+    public static class CIAndroidBuild
+    {
+        private const string OutputPath = "build/Android/BillionCansFactory.apk";
+        private static readonly string[] ScenePaths =
+        {
+            "Assets/_Project/Scenes/00_Bootstrap.unity",
+            "Assets/_Project/Scenes/01_MainMenu.unity",
+            "Assets/_Project/Scenes/02_Gameplay.unity"
+        };
+
+        public static void Build()
+        {
+            try
+            {
+                EnsureProjectFolders();
+                EnsureScenes();
+                ConfigurePlayer();
+                BuildAndroid();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void EnsureProjectFolders()
+        {
+            Directory.CreateDirectory("Assets/_Project/Scenes");
+            Directory.CreateDirectory("build/Android");
+        }
+
+        private static void EnsureScenes()
+        {
+            CreateScene(ScenePaths[0], "GameBootstrapper", true);
+            CreateScene(ScenePaths[1], "MainMenuController", false);
+            CreateScene(ScenePaths[2], "GameplayBootstrap", false);
+
+            EditorBuildSettings.scenes = ScenePaths
+                .Select(path => new EditorBuildSettingsScene(path, true)).ToArray();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        private static void CreateScene(string path, string rootObjectName, bool bootstrap)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var go = new GameObject(rootObjectName);
+            if (bootstrap)
+            {
+                go.AddComponent<GameBootstrapper>();
+                go.AddComponent<MobileSaveHandler>();
+            }
+            else if (rootObjectName == "MainMenuController")
+            {
+                go.AddComponent<MainMenuController>();
+            }
+            else
+            {
+                go.AddComponent<GameplayBootstrap>();
+            }
+            EditorSceneManager.SaveScene(scene, path);
+        }
+
+        private static void ConfigurePlayer()
+        {
+            BuildSetup.ApplyReleaseSettings();
+            // Input System is required by the touch HUD's EventSystem module.
+            // PlayerSettings is a static class, so the active input handler
+            // is set through the ProjectSettings asset instead (0 = Input
+            // Manager, 1 = Input System Package, 2 = Both).
+            var projectSettings = AssetDatabase.LoadAssetAtPath<Object>("ProjectSettings/ProjectSettings.asset");
+            if (projectSettings == null)
+            {
+                Debug.LogWarning("[CI] ProjectSettings asset not found; input handler left as-is.");
+            }
+            else
+            {
+                var serialized = new SerializedObject(projectSettings);
+                var inputSetting = serialized.FindProperty("activeInputHandler");
+                if (inputSetting != null)
+                {
+                    inputSetting.intValue = 2; // Both: new Input System plus compatibility.
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+                else
+                {
+                    Debug.LogWarning("[CI] 'activeInputHandler' not found in ProjectSettings; " +
+                        "set it to Both in Player Settings or touch UI may not respond.");
+                }
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void BuildAndroid()
+        {
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            EditorUserBuildSettings.buildAppBundle = false;
+            var options = new BuildPlayerOptions
+            {
+                scenes = ScenePaths,
+                locationPathName = OutputPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+            var report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError("Android APK build failed: " + report.summary.result);
+                EditorApplication.Exit(1);
+                return;
+            }
+            Debug.Log("APK created: " + report.summary.outputPath + " (" + report.summary.totalSize + " bytes)");
+            EditorApplication.Exit(0);
+        }
+    }
+}

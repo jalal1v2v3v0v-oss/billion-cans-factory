@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase F: Android manifest for Billion Cans Factory 3D.
+  Unity merges this with its default manifest. Only what the game
+  actually needs is declared:
+    - VIBRATE: haptics (Handheld.Vibrate) when the player picks up
+      cans or sells. The game needs NO network: no INTERNET permission,
+      no ads, no analytics — nothing leaves the phone.
+    - Landscape only (mobile-only guide): the activity is locked to
+      sensor landscape; portrait is never offered.
+    - installLocation auto: the game may live on external storage.
+  The package name, version and target SDK come from Player Settings
+  (BuildSetup.cs sets them); do not hard-code them here.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
+
+    <application android:allowBackup="true" android:fullBackupContent="true">
+        <activity android:name="com.unity3d.player.UnityPlayerActivity"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+            android:launchMode="singleTask"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+        </activity>
+    </application>
+</manifest>

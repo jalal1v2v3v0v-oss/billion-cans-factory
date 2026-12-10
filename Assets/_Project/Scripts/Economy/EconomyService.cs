@@ -1,0 +1,63 @@
+using BillionCansFactory.Cans;
+using BillionCansFactory.Factory;
+
+namespace BillionCansFactory.Economy
+{
+    /// <summary>
+    /// Sell-price rules and the sell transaction (guide section 13).
+    /// Price depends on material, state, cleanliness and pack quality.
+    /// Base price: 1 currency per accepted can (guide section 3).
+    /// The sell is one atomic step: validate -> credit wallet ->
+    /// register processed. Never credit twice for one batch.
+    /// </summary>
+    public class EconomyService
+    {
+        /// <summary>Global sell-price multiplier from the Sell Price upgrade (Phase D). Default 1.</summary>
+        public static float SellPriceMultiplier = 1f;
+
+        private readonly Wallet _wallet;
+        private readonly CanCounterService _counter;
+
+        public EconomyService(Wallet wallet, CanCounterService counter)
+        {
+            _wallet = wallet;
+            _counter = counter;
+        }
+
+        public long GetUnitPrice(CanMaterial material, CanState state, float quality)
+        {
+            // Only Rejected cans are worthless. Dirty cans DO sell, but
+            // cheaper: cleanliness (quality) scales the price. A dirty
+            // aluminum can (quality 0.5) is 2 x 0.5 = 1, the guide's base
+            // price (section 3) — so the Phase B tutorial loop
+            // (collect -> sell -> earn) works before any washing machine
+            // exists. Washing a can raises its price (Phase C).
+            if (state == CanState.Rejected) return 0;
+
+            long basePrice = material switch
+            {
+                CanMaterial.Aluminum => 2,
+                CanMaterial.Glass => 1,
+                CanMaterial.Plastic => 1,
+                _ => 0,
+            };
+            if (state == CanState.Packed) basePrice += 1;
+            if (state == CanState.Crushed) basePrice += 0; // crushed adds value only when packed
+            return (long)(basePrice * UnityEngine.Mathf.Clamp01(quality) * SellPriceMultiplier);
+        }
+
+        public long GetBatchPrice(ProcessingBatch batch) =>
+            GetUnitPrice(batch.Material, batch.State, batch.Quality) * batch.Quantity;
+
+        /// <summary>Sell one finished batch. Returns the amount credited (0 if unsellable).</summary>
+        public long SellBatch(ProcessingBatch batch)
+        {
+            if (!batch.IsValid) return 0;
+            long price = GetBatchPrice(batch);
+            if (price <= 0) return 0;
+            _wallet.Add(price);
+            _counter.RegisterProcessed(batch.Quantity);
+            return price;
+        }
+    }
+}
