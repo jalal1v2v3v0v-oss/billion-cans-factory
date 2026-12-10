@@ -235,9 +235,14 @@
 ## البناء السحابي من الهاتف (بدون حاسوب)
 
 إن لم يكن لديك حاسوب فيه Unity، راجع `PHONE_ONLY_BUILD_AR.md` لإنتاج APK
-عبر GitHub Actions وGameCI: أنشئ مستودع GitHub وارفع المشروع إليه، اطلب
-ملف تفعيل Unity المجاني واحفظه كسر `UNITY_LICENSE`، ثم شغّل Workflow
-وحمّل الـ APK. سكربت CI (`Assets/Editor/CIAndroidBuild.cs`) ينشئ المشاهد
-الناقصة تلقائياً أثناء البناء. تم التحقق من سكربت CI في 2026-12-10
-وإصلاح سطر فيه كان سيُفشل الترجمة (إعداد نظام الإدخال صار عبر ملف
-ProjectSettings). لم يتم إنشاء APK بعد؛ يلزم إكمال خطوات GitHub أولاً.
+عبر GitHub Actions وGameCI: المستودع جاهز على
+https://github.com/jalal1v2v3v0v-oss/billion-cans-factory — بقي تفعيل
+ترخيص Unity المجاني عبر Unity Hub على أي حاسوب (دقائق)، ثم إضافة الأسرار
+`UNITY_LICENSE` و`UNITY_EMAIL` و`UNITY_PASSWORD`، ثم تشغيل Workflow
+"Build Android APK" وتحميل الـ APK. سكربت CI
+(`Assets/Editor/CIAndroidBuild.cs`) ينشئ المشاهد الناقصة تلقائياً أثناء
+البناء. تم التحقق من سكربت CI في 2026-12-10 وإصلاح سطر فيه كان سيُفشل
+الترجمة (إعداد نظام الإدخال صار عبر ملف ProjectSettings). ملاحظة: Workflow
+طلب ملف التفعيل أُلغي — جرّبناه في 2026-12-10 وفشل لأن GameCI أوقفت ذلك
+الإجراء نهائياً ("This action is no longer supported")؛ التفعيل الآن عبر
+Unity Hub فقط. لم يتم إنشاء APK بعد؛ يلزم إكمال التفعيل والأسرار أولاً.

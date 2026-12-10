@@ -7,21 +7,26 @@
 - سير عمل GitHub Actions يستخدم GameCI لإنتاج APK تجريبي.
 
 ## الخطوة 1 — إنشاء مستودع GitHub
-1. افتح https://github.com من متصفح الهاتف وسجّل الدخول أو أنشئ حساباً.
-2. اضغط + ثم New repository.
-3. سمّه `billion-cans-factory` واجعله Public لتقليل قيود دقائق Actions في الحسابات المجانية.
-4. أنشئ المستودع.
-5. فك ضغط الحزمة على الهاتف، ثم ارفع **كل محتوياتها** إلى جذر المستودع (بما فيها المجلد المخفي `.github`). يجب أن تظهر في الصفحة الرئيسية للمستودع المجلدات `Assets` و`Packages` و`ProjectSettings` و`.github` مباشرة، وليس داخل مجلد إضافي.
+✅ **تمت بالفعل**: المستودع موجود على https://github.com/jalal1v2v3v0v-oss/billion-cans-factory
+والمشروع كله مرفوع عليه (الفرع main). إن أعدت الرفع يدوياً فتأكد أن المجلدات
+`Assets` و`Packages` و`ProjectSettings` و`.github` في جذر المستودع مباشرة.
 
-## الخطوة 2 — طلب ملف تفعيل Unity المجاني
-1. في المستودع افتح Actions.
-2. اختر `Request Unity Personal License` ثم Run workflow.
-3. بعد انتهاء العملية افتح صفحة التشغيل ونزّل Artifact باسم `Unity-Activation-File`.
-4. فك ضغط الملف لتحصل على ملف `.alf`.
-5. افتح https://license.unity3d.com/manual وارفع ملف `.alf` واتبع الخطوات لتنزيل ملف `.ulf`.
-6. افتح المستودع: Settings → Secrets and variables → Actions → New repository secret.
-7. الاسم: `UNITY_LICENSE`.
-8. افتح ملف `.ulf` كنص وانسخ محتواه كاملاً إلى قيمة السر، ثم احفظ.
+## الخطوة 2 — تفعيل ترخيص Unity المجاني (تحتاج أي حاسوب ولو مستعاراً)
+⚠️ **تغيّر مهم (10 ديسمبر 2026)**: الطريقة القديمة (Workflow يطلب ملف تفعيل)
+ألغتها GameCI نهائياً — جرّبناها وفشلت برسالة "This action is no longer
+supported". الطريقة الرسمية الحالية تحتاج Unity Hub على أي حاسوب لدقائق:
+1. إن لم يكن لديك حساب Unity، أنشئ حساباً مجانياً من متصفح الهاتف على https://id.unity.com.
+2. على أي حاسوب (صديق، عائلة، مقهى إنترنت): ثبّت **Unity Hub** وسجّل دخولك بحساب Unity.
+3. في Unity Hub: Preferences ← Licenses ← Add ← **Get a free personal license**.
+4. انسخ ملف الترخيص `.ulf` من الحاسوب:
+   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
+   - Mac: `/Library/Application Support/Unity/Unity_lic.ulf`
+   - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
+5. افتح المستودع على GitHub: Settings ← Secrets and variables ← Actions ← New repository secret، وأضف ثلاثة أسرار:
+   - الاسم: `UNITY_LICENSE` — القيمة: محتوى ملف `.ulf` كاملاً كنص.
+   - الاسم: `UNITY_EMAIL` — القيمة: بريد حساب Unity.
+   - الاسم: `UNITY_PASSWORD` — القيمة: كلمة مرور حساب Unity.
+6. سجّل خروجك من Unity Hub على ذلك الحاسوب لتحرير مقعد الترخيص.
 
 **مهم:** لا ترفع ملف `.ulf` إلى ملفات المستودع، ولا ترسله في المحادثة. ضعه فقط في GitHub Secret.
 
