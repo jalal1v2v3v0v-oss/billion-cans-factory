@@ -246,3 +246,6 @@ https://github.com/jalal1v2v3v0v-oss/billion-cans-factory — بقي تفعيل
 طلب ملف التفعيل أُلغي — جرّبناه في 2026-12-10 وفشل لأن GameCI أوقفت ذلك
 الإجراء نهائياً ("This action is no longer supported")؛ التفعيل الآن عبر
 Unity Hub فقط. لم يتم إنشاء APK بعد؛ يلزم إكمال التفعيل والأسرار أولاً.
+ملاحظة: ملفات الاختبارات (NUnit) محفوظة في `ReferenceTests/` خارج مجلد
+`Assets` لأنها تمنع تجميع نسخة اللاعب؛ لا تضع ملفات اختبار داخل
+`Assets` إلا مع حزمة Test Framework وملف `.asmdef` خاص بالمحرر.
