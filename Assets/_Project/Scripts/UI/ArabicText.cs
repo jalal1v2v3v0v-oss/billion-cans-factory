@@ -84,8 +84,8 @@ namespace BillionCansFactory.UI
                     else if (next == '\u0622') { ligIso = 0xFEF9; ligFin = 0xFEFA; }
                     if (ligIso != 0)
                     {
-                        bool prevJoins = i > 0 && JoinsForward(logical[i - 1]);
-                        shaped.Append((char)(prevJoins ? ligFin : ligIso));
+                        bool ligPrevJoins = i > 0 && JoinsForward(logical[i - 1]);
+                        shaped.Append((char)(ligPrevJoins ? ligFin : ligIso));
                         i++; // consume the alef
                         continue;
                     }
