@@ -40,7 +40,7 @@ namespace BillionCansFactory.World
         [Header("Layout (guide defaults)")]
         [SerializeField] private Vector3 pilePosition = new Vector3(-6f, 0f, -6f);
         [SerializeField] private Vector3 kioskPosition = new Vector3(6f, 0f, -4f);
-        [SerializeField] private Vector3 playerStart = new Vector3(0f, 0f, 6f);
+        [SerializeField] private Vector3 playerStart = new Vector3(0f, 1f, 6f);
 
         private PlayerInventory _inventory;
         private PlayerController _controller;
@@ -159,6 +159,19 @@ namespace BillionCansFactory.World
             ground.name = "Ground";
             ground.transform.localScale = new Vector3(4f, 1f, 4f); // 40 x 40 m
             SetColor(ground, new Color(0.55f, 0.48f, 0.35f));
+            // Build #11: the player fell straight through the ground on
+            // the first frames and never came back (the factory appeared
+            // above, the world vanished). A Plane's MeshCollider is
+            // infinitely thin: a CharacterController that spawns exactly
+            // on it, or that moves down fast in one frame (a loading
+            // hitch gives a huge first deltaTime), tunnels through it.
+            // Replace it with a 1 m thick box (top at y = 0) that no
+            // single frame can tunnel through.
+            var meshCollider = ground.GetComponent<MeshCollider>();
+            if (meshCollider != null) Destroy(meshCollider);
+            var box = ground.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, -0.5f, 0f);
+            box.size = new Vector3(10f, 1f, 10f); // scaled x4 -> 40 x 1 x 40 m
             // A few crates for cover / orientation.
             CreateBox("CrateA", new Vector3(-2f, 0.5f, 2f), new Vector3(1f, 1f, 1f),
                 new Color(0.6f, 0.45f, 0.25f));
@@ -441,6 +454,7 @@ namespace BillionCansFactory.World
             _camera.SetInvertY(GameSettings.InvertY);
 
             _controller = playerGO.AddComponent<PlayerController>();
+            _controller.SetSpawnPoint(playerStart);
             playerGO.AddComponent<PlayerInteractor>();
             var dropHandler = playerGO.AddComponent<PlayerDropHandler>();
             dropHandler.SetPile(pile);
@@ -571,6 +585,9 @@ namespace BillionCansFactory.World
             if (_playerTransform != null)
             {
                 Vector3 p = _playerTransform.position;
+                // Never save a below-ground position: a save made while
+                // falling would drop the player into the void on load.
+                if (p.y < 0f) p = playerStart;
                 data.playerPosition = new float[3] { p.x, p.y, p.z };
             }
             if (_inventory != null)
@@ -697,8 +714,14 @@ namespace BillionCansFactory.World
 
             if (_playerTransform != null && data.playerPosition != null && data.playerPosition.Length == 3)
             {
-                _playerTransform.position = new Vector3(
+                // A save made while falling must not drop the player
+                // into the void on load: below-ground positions reset
+                // to the spawn point.
+                Vector3 saved = new Vector3(
                     data.playerPosition[0], data.playerPosition[1], data.playerPosition[2]);
+                // A standing player saves y = 0; only a clearly
+                // below-ground position is a fall — reset those to spawn.
+                _playerTransform.position = saved.y < -0.5f ? playerStart : saved;
             }
             if (_inventory != null)
             {

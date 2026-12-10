@@ -22,10 +22,14 @@ namespace BillionCansFactory.Player
         private PlayerInputReader _input;
         private Vector3 _velocity;
         private bool _movementEnabled = true;
+        private Vector3 _spawnPoint = new Vector3(0f, 1f, 6f);
 
         public float WalkSpeed => walkSpeed;
         public bool IsRunning { get; private set; }
         public bool IsGrounded => _controller != null && _controller.isGrounded;
+
+        /// <summary>Where the safety net puts the player back.</summary>
+        public void SetSpawnPoint(Vector3 spawnPoint) => _spawnPoint = spawnPoint;
 
         /// <summary>Override walk/run speeds (Move Speed upgrade, Phase D).</summary>
         public void SetMoveSpeed(float walk, float run)
@@ -50,19 +54,37 @@ namespace BillionCansFactory.Player
         {
             if (!_movementEnabled || _input == null) return;
 
+            // Safety net (build #11): the player fell through the thin
+            // ground plane on the first frames and never came back — the
+            // factory appeared above and the world vanished. Whatever
+            // goes wrong, the player can never stay in the void: put
+            // them back at the spawn point at once.
+            if (transform.position.y < -5f)
+            {
+                transform.position = _spawnPoint;
+                _velocity = Vector3.zero;
+                return;
+            }
+
+            // A loading hitch can give a huge first deltaTime; without
+            // the clamp one frame could move the player metres and
+            // tunnel through the ground. Terminal velocity caps the
+            // fall speed for the same reason.
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Vector2 move = _input.Move;
             IsRunning = _input.Run;
             float speed = IsRunning ? runSpeed : walkSpeed;
 
             Vector3 direction = transform.right * move.x + transform.forward * move.y;
-            _controller.Move(direction * (speed * Time.deltaTime));
+            _controller.Move(direction * (speed * dt));
 
             if (IsGrounded && _velocity.y < 0f) _velocity.y = -2f;
             if (_input.JumpPressed && IsGrounded)
                 _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
 
-            _velocity.y += gravity * Time.deltaTime;
-            _controller.Move(_velocity * Time.deltaTime);
+            _velocity.y += gravity * dt;
+            _velocity.y = Mathf.Max(_velocity.y, -30f);
+            _controller.Move(_velocity * dt);
         }
     }
 }
