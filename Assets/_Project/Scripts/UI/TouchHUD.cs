@@ -54,6 +54,7 @@ namespace BillionCansFactory.UI
         private Text _pauseTextComponent;
         private Text _setText;
         private Text _shopText;
+        private Text _moveLabel;
         private Text _useText;
         private Text _jumpText;
         private Text _runText;
@@ -126,6 +127,7 @@ namespace BillionCansFactory.UI
             if (_pauseLabel != null) _pauseLabel.text = _paused ? Strings.Resume : Strings.Pause;
             if (_setText != null) _setText.text = Strings.Set;
             if (_shopText != null) _shopText.text = Strings.Shop;
+            if (_moveLabel != null) _moveLabel.text = Strings.MoveLabel;
             if (_useText != null) _useText.text = Strings.Use;
             if (_jumpText != null) _jumpText.text = Strings.Jump;
             if (_runText != null) _runText.text = Strings.Run;
@@ -270,8 +272,8 @@ namespace BillionCansFactory.UI
             joyUnder.anchoredPosition = new Vector2(170f, 170f);
             joyUnder.sizeDelta = new Vector2(300f, 300f);
             var joyUnderImage = joyUnderGO.AddComponent<Image>();
-            joyUnderImage.sprite = MakeCircleSprite(new Color(0f, 0f, 0f, 0.45f));
-            joyUnderImage.color = Color.white;
+            joyUnderImage.sprite = CircleSprite();
+            joyUnderImage.color = new Color(0f, 0f, 0f, 0.45f);
             joyUnderImage.raycastTarget = false; // never eats touches
 
             var joyGO = new GameObject("Joystick");
@@ -282,8 +284,8 @@ namespace BillionCansFactory.UI
             joyBg.anchoredPosition = new Vector2(170f, 170f);
             joyBg.sizeDelta = new Vector2(260f, 260f);
             var joyImage = joyGO.AddComponent<Image>();
-            joyImage.sprite = MakeCircleSprite(new Color(1f, 1f, 1f, 0.32f));
-            joyImage.color = Color.white;
+            joyImage.sprite = CircleSprite();
+            joyImage.color = new Color(1f, 1f, 1f, 0.32f);
 
             var knobGO = new GameObject("Knob");
             knobGO.transform.SetParent(joyGO.transform, false);
@@ -293,11 +295,17 @@ namespace BillionCansFactory.UI
             knob.anchoredPosition = Vector2.zero;
             knob.sizeDelta = new Vector2(130f, 130f);
             var knobImage = knobGO.AddComponent<Image>();
-            knobImage.sprite = MakeCircleSprite(new Color(1f, 1f, 1f, 0.85f));
-            knobImage.color = Color.white;
+            knobImage.sprite = CircleSprite();
+            knobImage.color = new Color(1f, 1f, 1f, 0.85f);
 
             Joystick = joyGO.AddComponent<TouchJoystick>();
             Joystick.SetParts(joyBg, knob, 110f);
+
+            // Small label above the stick so the player finds it at a
+            // glance — in two builds nobody found the joystick.
+            _moveLabel = Label(root, "MoveLabel", 24, TextAnchor.MiddleCenter,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 352f));
+            _moveLabel.text = Strings.MoveLabel;
 
             // Top bar texts.
             _balanceText = Label(root, "BalanceText", 34, TextAnchor.UpperLeft,
@@ -450,23 +458,15 @@ namespace BillionCansFactory.UI
             trigger.triggers.Add(exit);
         }
 
-        /// <summary>Soft circle sprite generated in code (placeholder art).</summary>
-        private static Sprite MakeCircleSprite(Color color)
-        {
-            const int size = 128;
-            var tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
-            var centre = new Vector2(size / 2f, size / 2f);
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float d = Vector2.Distance(new Vector2(x, y), centre) / (size / 2f);
-                    float a = Mathf.Clamp01(1f - d);
-                    tex.SetPixel(x, y, new Color(color.r, color.g, color.b, color.a * a * a));
-                }
-            }
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-        }
+        /// <summary>
+        /// Round sprite for the joystick. Build #11 proved a sprite
+        /// generated at runtime never renders on the phone (the joystick
+        /// was invisible in two builds), while every plain-colour Image
+        /// renders fine. Unity's built-in Knob sprite ships in every
+        /// build; if it is ever missing, the Image falls back to a solid
+        /// colour rect, which still draws.
+        /// </summary>
+        private static Sprite CircleSprite() =>
+            Resources.GetBuiltinResource<Sprite>("UI/Skin/Knob.psd");
     }
 }

@@ -140,14 +140,9 @@ namespace BillionCansFactory.Cans
             var renderer = mound.GetComponent<MeshRenderer>();
             if (renderer != null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null) shader = Shader.Find("Standard");
-                if (shader != null)
-                {
-                    var mat = new Material(shader);
-                    mat.color = new Color(0.32f, 0.33f, 0.36f);
-                    renderer.material = mat;
-                }
+                // Tint the primitive's own material (build #11: the
+                // URP-first Shader.Find lookup left the mound magenta).
+                renderer.material.color = new Color(0.32f, 0.33f, 0.36f);
             }
             // The sphere's own collider would block the raycast target;
             // the root collider (set up by GameplayBootstrap) is the

@@ -31,14 +31,11 @@ namespace BillionCansFactory.Cans
             _renderer = body.GetComponent<MeshRenderer>();
             if (_renderer != null)
             {
-                // Never pass a null shader to the Material constructor.
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null) shader = Shader.Find("Standard");
-                if (shader != null)
-                {
-                    _materialInstance = new Material(shader);
-                    _renderer.material = _materialInstance;
-                }
+                // Tint the primitive's own material instance (see
+                // GameplayBootstrap.SetColor: build #11 proved the
+                // URP-first Shader.Find lookup leaves objects magenta
+                // on the phone). ApplyVisual re-tints this instance.
+                _materialInstance = _renderer.material;
             }
         }
 

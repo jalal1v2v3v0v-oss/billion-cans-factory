@@ -234,6 +234,10 @@ namespace BillionCansFactory.World
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             tm.color = color;
+            // Build #11 proved the legacy TextMesh reads mirrored from
+            // the player side (its readable face points -Z). Turn it
+            // 180° around Y so the text reads correctly from the front.
+            go.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
         }
 
         private void BuildRoad()
@@ -738,12 +742,13 @@ namespace BillionCansFactory.World
         {
             var renderer = go.GetComponent<MeshRenderer>();
             if (renderer == null) return;
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            if (shader == null) return;
-            var mat = new Material(shader);
-            mat.color = color;
-            renderer.material = mat;
+            // Tint the primitive's own material. Never Shader.Find a
+            // shader at runtime: build #11 proved the URP-first lookup
+            // leaves every world object magenta on the phone (the error
+            // shader), while the primitive's built-in material renders
+            // fine — the ground plane is the proof. renderer.material
+            // is a per-object instance, so tinting it is safe.
+            renderer.material.color = color;
         }
     }
 }

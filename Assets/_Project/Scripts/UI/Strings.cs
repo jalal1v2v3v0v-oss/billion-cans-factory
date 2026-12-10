@@ -43,6 +43,7 @@ namespace BillionCansFactory.UI
         public static string Resume => T("Resume", "استئناف");
         public static string Set => T("Set", "ضبط");
         public static string Shop => T("Shop", "المتجر");
+        public static string MoveLabel => T("Move", "للحركة");
         public static string Use => T("USE", "استخدام");
         public static string Jump => T("Jump", "اقفز");
         public static string Run => T("Run", "اركض");

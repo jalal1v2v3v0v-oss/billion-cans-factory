@@ -80,13 +80,21 @@ namespace BillionCansFactory.VFX
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             if (renderer != null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-                if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-                if (shader != null)
+                // Tint the particle system's own material. Never
+                // Shader.Find a particle shader at runtime (build #11:
+                // the URP-first lookup left world objects magenta).
+                // If the built-in particle shader was stripped from
+                // the build, hide the particles rather than showing
+                // magenta error quads.
+                var mat = renderer.material;
+                if (mat != null && mat.shader != null
+                    && mat.shader.name != "Hidden/InternalErrorShader")
                 {
-                    var mat = new Material(shader);
                     mat.color = new Color(tint.r, tint.g, tint.b, 0.8f);
-                    renderer.material = mat;
+                }
+                else
+                {
+                    renderer.enabled = false;
                 }
             }
         }
