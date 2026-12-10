@@ -1,0 +1,179 @@
+using BillionCansFactory.Core;
+using BillionCansFactory.Economy;
+
+namespace BillionCansFactory.UI
+{
+    /// <summary>
+    /// Bilingual UI strings (English + Arabic). Arabic strings are
+    /// stored in logical order and shaped at display time by
+    /// <see cref="ArabicText"/>, because legacy Unity Text does not
+    /// shape Arabic letters or do bidi reordering. Every public member
+    /// returns the string for the current <see cref="GameSettings.Language"/>.
+    /// </summary>
+    public static class Strings
+    {
+        public static bool Arabic => GameSettings.IsArabic;
+
+        private static string T(string en, string ar) => Arabic ? ArabicText.Display(ar, true) : en;
+
+        // ---------- Main menu ----------
+        public static string Title => T("Billion Cans Factory 3D", "مصنع المليار علبة ثلاثي الأبعاد");
+        public static string Tagline => T("Collect. Sort. Wash. Crush. Pack. Sell. — 1,000,000,000 cans.",
+            "اجمع. صنّف. اغسل. اسحق. عبّئ. بِع. — 1,000,000,000 علبة.");
+        public static string NewGame => T("New Game", "لعبة جديدة");
+        public static string Continue => T("Continue", "متابعة");
+        public static string Settings => T("Settings", "الإعدادات");
+        public static string Version => T("v1.0 — Mobile only (Android + iOS)", "v1.0 — للهواتف فقط (أندرويد + آيفون)");
+        /// <summary>Language toggle button: shows the OTHER language.</summary>
+        public static string LanguageButton => Arabic ? "EN" : ArabicText.Display("عربي", true);
+        public static string LanguageName => T("English", "العربية");
+
+        // ---------- HUD ----------
+        public static string Coins(long n) => Arabic ? ArabicText.Display($"{n} عملة", true) : $"{n} coins";
+        public static string Bag(long carried, long capacity) =>
+            T($"Bag: {carried}/{capacity}", $"الحقيبة: {carried}/{capacity}");
+        public static string Goal(string processed, string total, float pct) =>
+            T($"Goal: {processed} / {total} ({pct:F4}%)", $"الهدف: {processed} / {total} ({pct:F4}%)");
+        public static string Processed(string total) =>
+            T($"Processed: {total} / 1.0B", $"المعالجة: {total} / 1.0B");
+        public static string Mission(string name, long progress, long target) =>
+            T($"{name}  {progress}/{target}", $"{name}  {progress}/{target}");
+        public static string Paused => T("Paused", "إيقاف مؤقت");
+        public static string Pause => T("Pause", "إيقاف");
+        public static string Resume => T("Resume", "استئناف");
+        public static string Set => T("Set", "ضبط");
+        public static string Shop => T("Shop", "المتجر");
+        public static string Use => T("USE", "استخدام");
+        public static string Jump => T("Jump", "اقفز");
+        public static string Run => T("Run", "اركض");
+        public static string Drop => T("Drop", "أسقط");
+
+        /// <summary>Mission display name in LOGICAL order (shaping happens once, in <see cref="Mission"/>).</summary>
+        public static string MissionName(string missionId) => missionId switch
+        {
+            "collect_5" => Arabic ? "اجمع 5 علب" : "Collect 5 cans",
+            "sell_5" => Arabic ? "بِع 5 علب" : "Sell 5 cans",
+            "earn_20" => Arabic ? "اربح 20 عملة" : "Earn 20 coins",
+            "feed_10" => Arabic ? "أدخل 10 علب في الفرازة" : "Feed the sorter",
+            "buy_upgrade" => Arabic ? "اشترِ ترقية" : "Buy an upgrade",
+            "unlock_zone" => Arabic ? "افتح الساحة الجنوبية" : "Open the South Yard",
+            "earn_200" => Arabic ? "اربح 200 عملة" : "Earn 200 coins",
+            _ => missionId,
+        };
+
+        // ---------- Interaction prompts ----------
+        public static string Prompt(string englishLabel)
+        {
+            if (string.IsNullOrEmpty(englishLabel)) return string.Empty;
+            if (!Arabic) return englishLabel;
+            if (englishLabel.StartsWith("Check "))
+                return T(englishLabel, "افحص " + MachineName(englishLabel.Substring(6)));
+            if (englishLabel.StartsWith("Unlock South Yard — "))
+            {
+                string rest = englishLabel.Substring("Unlock South Yard — ".Length);
+                return T(englishLabel, "افتح الساحة الجنوبية — " + rest.Replace("coins", "عملة"));
+            }
+            if (englishLabel == "South Yard (open)")
+                return T(englishLabel, "الساحة الجنوبية (مفتوحة)");
+            return englishLabel switch
+            {
+                "Pick up can" => T(englishLabel, "التقط علبة"),
+                "Sell cans" => T(englishLabel, "بِع العلب"),
+                "Feed cans into sorter" => T(englishLabel, "أدخل العلب في الفرازة"),
+                "Sell packed cans" => T(englishLabel, "بِع العلب المعبأة"),
+                _ => englishLabel,
+            };
+        }
+
+        /// <summary>Machine display name in LOGICAL order (shaping happens once, at display).</summary>
+        public static string MachineName(string englishName) => englishName switch
+        {
+            "Sorter" => Arabic ? "الفرازة" : "Sorter",
+            "Conveyor" => Arabic ? "الحزام" : "Conveyor",
+            "Washer" => Arabic ? "الغسالة" : "Washer",
+            "Crusher" => Arabic ? "الكسارة" : "Crusher",
+            "Packer" => Arabic ? "المغلّفة" : "Packer",
+            _ => englishName,
+        };
+
+        // ---------- Shop ----------
+        public static string ShopTitle => T("Shop — Upgrades", "المتجر — الترقيات");
+        public static string Buy => T("Buy", "شراء");
+        public static string Level(int level, int max) => T($"Lv {level}/{max}", $"مستوى {level}/{max}");
+        public static string Cost(long cost) => Arabic ? ArabicText.Display($"{cost} عملة", true) : $"{cost} coins";
+        public static string Max => T("MAX", "الأقصى");
+
+        /// <summary>Upgrade display name in LOGICAL order (shaping happens once, at display).</summary>
+        public static string UpgradeName(string upgradeId) => upgradeId switch
+        {
+            "bag_capacity" => Arabic ? "حقيبة أكبر" : "Bigger Bag",
+            "move_speed" => Arabic ? "أرجل أسرع" : "Faster Legs",
+            "processing_speed" => Arabic ? "آلات أسرع" : "Faster Machines",
+            "machine_capacity" => Arabic ? "مخازن أكبر" : "Bigger Buffers",
+            "conveyor_speed" => Arabic ? "أحزمة أسرع" : "Faster Belts",
+            "sell_price" => Arabic ? "أسعار أفضل" : "Better Prices",
+            _ => upgradeId,
+        };
+
+        public static string UpgradeEffect(UpgradeDefinition def) => def.kind switch
+        {
+            UpgradeKind.BagCapacity => T($"+{(int)def.effectPerLevel} bag slots / level",
+                $"+{(int)def.effectPerLevel} خانات / مستوى"),
+            UpgradeKind.MoveSpeed => T($"+{def.effectPerLevel} m/s / level",
+                $"+{def.effectPerLevel} م/ث / مستوى"),
+            UpgradeKind.ProcessingSpeed => T($"+{def.effectPerLevel * 100f:F0}% machine speed / level",
+                $"+{def.effectPerLevel * 100f:F0}% سرعة الآلات / مستوى"),
+            UpgradeKind.MachineCapacity => T($"+{(int)def.effectPerLevel} buffer slots / level",
+                $"+{(int)def.effectPerLevel} خانة تخزين / مستوى"),
+            UpgradeKind.ConveyorSpeed => T($"+{def.effectPerLevel * 100f:F0}% belt speed / level",
+                $"+{def.effectPerLevel * 100f:F0}% سرعة الأحزمة / مستوى"),
+            UpgradeKind.SellPrice => T($"+{def.effectPerLevel * 100f:F0}% sell price / level",
+                $"+{def.effectPerLevel * 100f:F0}% سعر البيع / مستوى"),
+            _ => string.Empty,
+        };
+
+        // ---------- Settings ----------
+        public static string SettingsTitle => T("Settings", "الإعدادات");
+        public static string TouchSensitivity => T("Touch Sensitivity", "حساسية اللمس");
+        public static string Volume => T("Volume", "الصوت");
+        public static string InvertCameraY => T("Invert camera Y", "عكس الكاميرا عمودياً");
+        public static string Haptics => T("Haptics", "الاهتزاز");
+        public static string CameraShake => T("Camera shake", "اهتزاز الكاميرا");
+        public static string MuteAllSound => T("Mute all sound", "كتم كل الأصوات");
+        public static string Quality => T("Quality", "الجودة");
+        public static string QualityLow => T("Low", "منخفضة");
+        public static string QualityMedium => T("Medium", "متوسطة");
+        public static string QualityHigh => T("High", "عالية");
+        public static string Language => T("Language", "اللغة");
+
+        // ---------- Toasts ----------
+        public static string Bought(string localizedName, int level) =>
+            T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");
+        public static string MissionComplete(string localizedName, long reward) =>
+            T($"Mission complete: {localizedName}! +{reward} coins.",
+                $"اكتملت المهمة: {localizedName}! +{reward} عملة.");
+
+        /// <summary>Translate a toast raised in English; unknown text passes through.</summary>
+        public static string Toast(string english)
+        {
+            if (string.IsNullOrEmpty(english) || !Arabic) return english;
+            return english switch
+            {
+                "Bag is full — sell your cans first." => ArabicText.Display("الحقيبة ممتلئة — بِع علبك أولاً.", true),
+                "The pile is empty." => ArabicText.Display("الكومة فارغة.", true),
+                "Save loaded." => ArabicText.Display("تم تحميل الحفظ.", true),
+                "Save file could not be loaded — starting fresh." => ArabicText.Display("تعذّر تحميل الحفظ — بداية جديدة.", true),
+                "No save file yet." => ArabicText.Display("لا يوجد حفظ بعد.", true),
+                "Not enough coins." => ArabicText.Display("لا تملك عملات كافية.", true),
+                "South Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الجنوبية! كومة أغنى بانتظارك.", true),
+                "Sorter input is full." => ArabicText.Display("مدخل الفرازة ممتلئ.", true),
+                "No packed cans yet — the line is still working." => ArabicText.Display("لا علب معبأة بعد — الخط ما زال يعمل.", true),
+                "Nothing sellable in your bag." => ArabicText.Display("لا شيء قابل للبيع في حقيبتك.", true),
+                "You did it — 1,000,000,000 cans processed!" => ArabicText.Display("أحسنت — تمت معالجة 1,000,000,000 علبة!", true),
+                "Quality reduced to keep the game smooth." => ArabicText.Display("تم تخفيض الجودة للحفاظ على سلاسة اللعبة.", true),
+                "Battery low — quality reduced." => ArabicText.Display("البطارية منخفضة — تم تخفيض الجودة.", true),
+                _ => english,
+            };
+        }
+    }
+}

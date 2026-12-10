@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BillionCansFactory.Audio;
 using BillionCansFactory.Core;
 using BillionCansFactory.Player;
@@ -28,18 +29,52 @@ namespace BillionCansFactory.UI
         private Text _sensitivityValue;
         private Text _volumeValue;
         private Button[] _qualityButtons = new Button[3];
+        private Text _titleText;
+        private Text _languageText;
+        private readonly Text[] _qualityButtonTexts = new Text[3];
+        private readonly Dictionary<Text, string> _labelKeys = new Dictionary<Text, string>();
 
         private void Awake()
         {
             BuildUI();
         }
 
+        private void OnEnable() => GameSettings.OnLanguageChanged += RefreshLanguage;
+        private void OnDisable() => GameSettings.OnLanguageChanged -= RefreshLanguage;
+
+        /// <summary>Apply the current language to every settings label.</summary>
+        private void RefreshLanguage()
+        {
+            if (_titleText != null) _titleText.text = Strings.SettingsTitle;
+            foreach (var pair in _labelKeys)
+                if (pair.Key != null) pair.Key.text = LocalizeLabel(pair.Value);
+            if (_qualityButtonTexts != null)
+                for (int i = 0; i < _qualityButtonTexts.Length; i++)
+                    if (_qualityButtonTexts[i] != null)
+                        _qualityButtonTexts[i].text = i == 0 ? Strings.QualityLow
+                            : i == 1 ? Strings.QualityMedium : Strings.QualityHigh;
+            if (_languageText != null) _languageText.text = Strings.LanguageName;
+            Refresh();
+        }
+
+        private static string LocalizeLabel(string englishKey) => englishKey switch
+        {
+            "Touch Sensitivity" => Strings.TouchSensitivity,
+            "Volume" => Strings.Volume,
+            "Invert camera Y" => Strings.InvertCameraY,
+            "Haptics" => Strings.Haptics,
+            "Camera shake" => Strings.CameraShake,
+            "Mute all sound" => Strings.MuteAllSound,
+            "Quality" => Strings.Quality,
+            _ => englishKey,
+        };
+
         public void Toggle()
         {
             if (_root == null) return;
             bool open = !_root.activeSelf;
             _root.SetActive(open);
-            if (open) Refresh();
+            if (open) RefreshLanguage();
             OnVisibilityChanged?.Invoke(open);
         }
 
@@ -140,10 +175,16 @@ namespace BillionCansFactory.UI
 
             var title = Label(panel.transform, "Title", 36, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -40f));
-            title.text = "Settings";
+            _titleText = title;
             ActionButton(panel.transform, "CloseButton", "X", new Vector2(1f, 1f),
                 new Vector2(70f, 60f), new Vector2(-50f, -40f),
                 new Color(0.5f, 0.2f, 0.2f, 0.95f), Close);
+            // Language toggle in the title bar (works in menu and in game).
+            var langButton = ActionButton(panel.transform, "LanguageButton", Strings.LanguageName,
+                new Vector2(1f, 1f), new Vector2(170f, 60f), new Vector2(-210f, -40f),
+                new Color(0.35f, 0.3f, 0.15f, 0.95f),
+                () => GameSettings.SetLanguage(GameSettings.IsArabic ? 0 : 1));
+            _languageText = langButton.GetComponentInChildren<Text>();
 
             float y = -120f;
             _sensitivityValue = SliderRow(panel.transform, "Touch Sensitivity", y,
@@ -189,7 +230,8 @@ namespace BillionCansFactory.UI
         {
             var label = Label(panel.transform, labelText, 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
-            label.text = labelText;
+            label.text = LocalizeLabel(labelText);
+            _labelKeys[label] = labelText;
 
             var sliderGO = new GameObject(labelText + "Slider");
             sliderGO.transform.SetParent(panel.transform, false);
@@ -236,7 +278,8 @@ namespace BillionCansFactory.UI
         {
             var label = Label(panel.transform, labelText, 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
-            label.text = labelText;
+            label.text = LocalizeLabel(labelText);
+            _labelKeys[label] = labelText;
 
             var toggleGO = new GameObject(labelText + "Toggle");
             toggleGO.transform.SetParent(panel.transform, false);
@@ -268,7 +311,8 @@ namespace BillionCansFactory.UI
         {
             var label = Label(panel.transform, "Quality", 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
-            label.text = "Quality";
+            label.text = Strings.Quality;
+            _labelKeys[label] = "Quality";
             string[] names = { "Low", "Medium", "High" };
             for (int i = 0; i < names.Length; i++)
             {
@@ -279,6 +323,7 @@ namespace BillionCansFactory.UI
                     new Color(0.25f, 0.25f, 0.28f, 0.95f),
                     () => ApplyQuality(level));
                 _qualityButtons[i] = button.GetComponent<Button>();
+                _qualityButtonTexts[i] = button.GetComponentInChildren<Text>();
             }
             RefreshQualityButtons();
         }
@@ -298,6 +343,9 @@ namespace BillionCansFactory.UI
             text.alignment = align;
             text.color = Color.white;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // Guard: a zero-height rect with the default verticalOverflow
+            // (Truncate) can swallow the text (see TouchHUD).
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             return text;
         }
 

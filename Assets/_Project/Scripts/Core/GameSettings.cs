@@ -21,6 +21,21 @@ namespace BillionCansFactory.Core
         public static bool Muted;
         public static float MasterVolume = 1f;
         public static int QualityLevel = 1; // 0 Low, 1 Medium, 2 High
+        public static int Language = 1; // 0 English, 1 Arabic (default: the player's language)
+
+        public static bool IsArabic => Language == 1;
+
+        /// <summary>Raised when the UI language changes; panels refresh their labels.</summary>
+        public static event System.Action OnLanguageChanged;
+
+        public static void SetLanguage(int language)
+        {
+            language = Mathf.Clamp(language, 0, 1);
+            if (Language == language) return;
+            Language = language;
+            SaveToPlayerPrefs();
+            OnLanguageChanged?.Invoke();
+        }
 
         private const string Prefix = "bcf_settings_";
 
@@ -33,6 +48,7 @@ namespace BillionCansFactory.Core
             Muted = PlayerPrefs.GetInt(Prefix + "muted", 0) == 1;
             MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", 1f);
             QualityLevel = PlayerPrefs.GetInt(Prefix + "quality", 1);
+            Language = PlayerPrefs.GetInt(Prefix + "language", 1);
         }
 
         public static void SaveToPlayerPrefs()
@@ -44,6 +60,7 @@ namespace BillionCansFactory.Core
             PlayerPrefs.SetInt(Prefix + "muted", Muted ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
             PlayerPrefs.SetInt(Prefix + "quality", QualityLevel);
+            PlayerPrefs.SetInt(Prefix + "language", Language);
             PlayerPrefs.Save();
         }
 
@@ -58,6 +75,7 @@ namespace BillionCansFactory.Core
             Muted = data.muted;
             MasterVolume = data.masterVolume;
             QualityLevel = data.qualityLevel;
+            SetLanguage(data.language);
         }
 
         /// <summary>Write current settings into a save snapshot.</summary>
@@ -71,6 +89,7 @@ namespace BillionCansFactory.Core
             data.muted = Muted;
             data.masterVolume = MasterVolume;
             data.qualityLevel = QualityLevel;
+            data.language = Language;
         }
     }
 }

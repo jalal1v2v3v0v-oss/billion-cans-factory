@@ -68,9 +68,12 @@ namespace BillionCansFactory.World
             BuildAudio();
             BuildLighting();
             BuildGround();
+            BuildRoad();
+            BuildScenery();
             var pile = BuildPile();
             BuildKiosk();
             BuildFactory();
+            BuildFactoryShell();
             BuildPlayer(pile);
             BuildHUD();
             BuildMissions();
@@ -191,6 +194,138 @@ namespace BillionCansFactory.World
 
         // ---------- Factory (Phase C) ----------
 
+        private void BuildFactoryShell()
+        {
+            // Open-front factory building around the machine line
+            // (z = -10, x -2..16): back + side walls, roof slab and a big
+            // sign, so the line reads as a factory, not floating boxes.
+            // Build #9 had no shell at all — from spawn the line was a
+            // row of small coloured boxes on an empty plain.
+            CreateBox("FactoryBackWall", new Vector3(7f, 2.5f, -12.5f),
+                new Vector3(24f, 5f, 0.4f), new Color(0.22f, 0.25f, 0.32f), removeCollider: true);
+            CreateBox("FactoryLeftWall", new Vector3(-4.5f, 2.5f, -11f),
+                new Vector3(0.4f, 5f, 3.5f), new Color(0.22f, 0.25f, 0.32f), removeCollider: true);
+            CreateBox("FactoryRightWall", new Vector3(18.5f, 2.5f, -11f),
+                new Vector3(0.4f, 5f, 3.5f), new Color(0.22f, 0.25f, 0.32f), removeCollider: true);
+            CreateBox("FactoryRoof", new Vector3(7f, 5.2f, -11f),
+                new Vector3(24f, 0.3f, 4f), new Color(0.3f, 0.3f, 0.36f), removeCollider: true);
+            for (int i = 0; i < 5; i++)
+                CreateBox("RoofBeam" + i, new Vector3(-2f + i * 4.5f, 4.95f, -11f),
+                    new Vector3(0.25f, 0.25f, 3.6f), new Color(0.5f, 0.45f, 0.3f), removeCollider: true);
+            // Sign board + 3D text on the back wall, facing the player.
+            CreateBox("FactorySignBoard", new Vector3(7f, 4.1f, -12.25f),
+                new Vector3(15f, 1.7f, 0.12f), new Color(0.08f, 0.1f, 0.13f), removeCollider: true);
+            AddSign("FactorySign", "BILLION CANS FACTORY",
+                new Vector3(7f, 4.1f, -12.15f), 96, Color.yellow);
+            // Kiosk sign.
+            AddSign("KioskSign", "SELL", new Vector3(6f, 3f, -4f), 72, Color.green);
+        }
+
+        /// <summary>3D sign text (legacy TextMesh, built-in font, no assets).</summary>
+        private static void AddSign(string name, string text, Vector3 position, int fontSize, Color color)
+        {
+            var go = new GameObject(name);
+            go.transform.position = position;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            tm.fontSize = fontSize;
+            tm.characterSize = 0.1f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = color;
+        }
+
+        private void BuildRoad()
+        {
+            // Dark strips: spawn -> factory, with branches to pile/kiosk.
+            CreateBox("RoadMain", new Vector3(0f, 0.02f, -1f),
+                new Vector3(3f, 0.04f, 14f), new Color(0.25f, 0.25f, 0.28f), removeCollider: true);
+            CreateBox("RoadPile", new Vector3(-3f, 0.02f, -6f),
+                new Vector3(6f, 0.04f, 2.5f), new Color(0.25f, 0.25f, 0.28f), removeCollider: true);
+            CreateBox("RoadKiosk", new Vector3(3f, 0.02f, -4f),
+                new Vector3(6f, 0.04f, 2.5f), new Color(0.25f, 0.25f, 0.28f), removeCollider: true);
+        }
+
+        private void BuildScenery()
+        {
+            // Hills on the horizon (natural boundary).
+            CreateHill(new Vector3(-18f, 0f, -14f), new Vector3(12f, 3f, 8f));
+            CreateHill(new Vector3(18f, 0f, -16f), new Vector3(12f, 3.5f, 8f));
+            CreateHill(new Vector3(-16f, 0f, 14f), new Vector3(12f, 2.5f, 8f));
+            CreateHill(new Vector3(16f, 0f, 15f), new Vector3(12f, 3f, 8f));
+            // Trees.
+            CreateTree(new Vector3(-12f, 0f, 2f));
+            CreateTree(new Vector3(12f, 0f, 0f));
+            CreateTree(new Vector3(-14f, 0f, -2f));
+            CreateTree(new Vector3(14f, 0f, 10f));
+            CreateTree(new Vector3(-10f, 0f, 12f));
+            // Lamp posts along the main road.
+            CreateLamp(new Vector3(-2.2f, 0f, -2f));
+            CreateLamp(new Vector3(2.2f, 0f, 2f));
+            CreateLamp(new Vector3(-2.2f, 0f, -6f));
+            // Barrels near the factory + a crate near the kiosk.
+            CreateBarrel(new Vector3(18f, 0.5f, -8f));
+            CreateBarrel(new Vector3(18.6f, 0.5f, -7f));
+            CreateBarrel(new Vector3(17.4f, 0.5f, -7.2f));
+            CreateBox("CrateC", new Vector3(8.5f, 0.5f, -2f),
+                new Vector3(1f, 1f, 1f), new Color(0.6f, 0.45f, 0.25f));
+            // Ground patches for variation.
+            CreateBox("PatchA", new Vector3(-8f, 0.01f, 8f),
+                new Vector3(6f, 0.02f, 5f), new Color(0.45f, 0.55f, 0.3f), removeCollider: true);
+            CreateBox("PatchB", new Vector3(10f, 0.01f, 10f),
+                new Vector3(7f, 0.02f, 5f), new Color(0.5f, 0.42f, 0.3f), removeCollider: true);
+        }
+
+        private static void CreateHill(Vector3 position, Vector3 scale)
+        {
+            var hill = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            hill.name = "Hill";
+            hill.transform.position = position;
+            hill.transform.localScale = scale;
+            SetColor(hill, new Color(0.28f, 0.45f, 0.25f));
+            var c = hill.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+        }
+
+        private static void CreateTree(Vector3 position)
+        {
+            var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trunk.name = "TreeTrunk";
+            trunk.transform.position = position + new Vector3(0f, 1f, 0f);
+            trunk.transform.localScale = new Vector3(0.5f, 2f, 0.5f);
+            SetColor(trunk, new Color(0.4f, 0.28f, 0.15f));
+            var canopy = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            canopy.name = "TreeCanopy";
+            canopy.transform.position = position + new Vector3(0f, 2.8f, 0f);
+            canopy.transform.localScale = new Vector3(2.4f, 2.4f, 2.4f);
+            SetColor(canopy, new Color(0.2f, 0.5f, 0.2f));
+            var c = canopy.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+        }
+
+        private static void CreateLamp(Vector3 position)
+        {
+            CreateBox("LampPole", position + new Vector3(0f, 1.5f, 0f),
+                new Vector3(0.15f, 3f, 0.15f), new Color(0.2f, 0.2f, 0.22f), removeCollider: true);
+            var glow = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            glow.name = "LampGlow";
+            glow.transform.position = position + new Vector3(0f, 3.1f, 0f);
+            glow.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+            SetColor(glow, new Color(1f, 0.85f, 0.4f));
+            var c = glow.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+        }
+
+        private static void CreateBarrel(Vector3 position)
+        {
+            var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            barrel.name = "Barrel";
+            barrel.transform.position = position;
+            barrel.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
+            SetColor(barrel, new Color(0.7f, 0.4f, 0.15f));
+        }
+
         private void BuildFactory()
         {
             // Line (guide sections 11, 12): sorter -> washer -> crusher
@@ -271,7 +406,11 @@ namespace BillionCansFactory.World
         {
             var playerGO = new GameObject("Player");
             playerGO.transform.position = playerStart;
-            playerGO.transform.rotation = Quaternion.Euler(0f, 0f, 0f); // faces -Z: pile left, kiosk right
+            // Face -Z (yaw 180): the can pile is ahead-left, the kiosk
+            // ahead-right and the factory line straight ahead. Yaw 0 faces
+            // +Z (empty south ground) — build #9 shipped that way and the
+            // player saw nothing but ground and sky at spawn.
+            playerGO.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             _playerTransform = playerGO.transform;
 
             // Add order matters: each Awake() runs immediately on

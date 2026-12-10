@@ -34,6 +34,13 @@ namespace BillionCansFactory.UI
         private SaveService _saveService;
         private Font _font;
         private SettingsPanel _settingsPanel;
+        private Text _titleText;
+        private Text _subtitleText;
+        private Text _newGameText;
+        private Text _continueText;
+        private Text _settingsText;
+        private Text _versionText;
+        private Text _languageText;
 
         private void Awake()
         {
@@ -41,9 +48,25 @@ namespace BillionCansFactory.UI
             _saveService = ServiceRegistry.Get<SaveService>() ?? new SaveService();
             GameBootstrapper.EnsureEventSystem();
             BuildUI();
+            RefreshLanguage();
+            GameSettings.OnLanguageChanged += RefreshLanguage;
             var settingsGO = new GameObject("SettingsPanel");
             _settingsPanel = settingsGO.AddComponent<SettingsPanel>();
             GameEvents.RaiseGameStateChanged(GameState.MainMenu);
+        }
+
+        private void OnDestroy() => GameSettings.OnLanguageChanged -= RefreshLanguage;
+
+        /// <summary>Apply the current language to every menu label.</summary>
+        private void RefreshLanguage()
+        {
+            if (_titleText != null) _titleText.text = Strings.Title;
+            if (_subtitleText != null) _subtitleText.text = Strings.Tagline;
+            if (_newGameText != null) _newGameText.text = Strings.NewGame;
+            if (_continueText != null) _continueText.text = Strings.Continue;
+            if (_settingsText != null) _settingsText.text = Strings.Settings;
+            if (_versionText != null) _versionText.text = Strings.Version;
+            if (_languageText != null) _languageText.text = Strings.LanguageButton;
         }
 
         /// <summary>Start fresh (keeps the old save file; it is overwritten on the next save).</summary>
@@ -96,26 +119,36 @@ namespace BillionCansFactory.UI
 
             var title = Label(root.transform, "Title", 54, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f));
-            title.text = "Billion Cans Factory 3D";
+            _titleText = title;
             var subtitle = Label(root.transform, "Subtitle", 26, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -200f));
-            subtitle.text = "Collect. Sort. Wash. Crush. Pack. Sell. — 1,000,000,000 cans.";
+            _subtitleText = subtitle;
 
-            ActionButton(root.transform, "NewGameButton", "New Game", new Vector2(0.5f, 0.5f),
+            var newGameGO = ActionButton(root.transform, "NewGameButton", "New Game", new Vector2(0.5f, 0.5f),
                 new Vector2(300f, 80f), new Vector2(0f, 40f),
                 new Color(0.15f, 0.55f, 0.25f, 0.95f), StartNewGame);
+            _newGameText = newGameGO.GetComponentInChildren<Text>();
             var continueButton = ActionButton(root.transform, "ContinueButton", "Continue",
                 new Vector2(0.5f, 0.5f), new Vector2(300f, 80f), new Vector2(0f, -60f),
                 new Color(0.2f, 0.35f, 0.6f, 0.95f), ContinueGame);
+            _continueText = continueButton.GetComponentInChildren<Text>();
             continueButton.GetComponent<Button>().interactable = _saveService.HasSave;
-            ActionButton(root.transform, "SettingsButton", "Settings", new Vector2(0.5f, 0.5f),
+            var settingsGO = ActionButton(root.transform, "SettingsButton", "Settings", new Vector2(0.5f, 0.5f),
                 new Vector2(300f, 80f), new Vector2(0f, -160f),
                 new Color(0.25f, 0.25f, 0.28f, 0.95f),
                 () => { AudioManager.PlayClick(); _settingsPanel?.Toggle(); });
+            _settingsText = settingsGO.GetComponentInChildren<Text>();
+
+            // Language toggle (top-right): switches English <-> Arabic.
+            var langGO = ActionButton(root.transform, "LanguageButton", "EN", new Vector2(1f, 1f),
+                new Vector2(140f, 60f), new Vector2(-90f, -45f),
+                new Color(0.35f, 0.3f, 0.15f, 0.95f),
+                () => { AudioManager.PlayClick(); GameSettings.SetLanguage(GameSettings.IsArabic ? 0 : 1); });
+            _languageText = langGO.GetComponentInChildren<Text>();
 
             var version = Label(root.transform, "Version", 22, TextAnchor.LowerCenter,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f));
-            version.text = "v1.0 — Mobile only (Android + iOS)";
+            _versionText = version;
         }
 
         private Text Label(Transform parent, string name, int fontSize, TextAnchor align,
@@ -133,6 +166,9 @@ namespace BillionCansFactory.UI
             text.alignment = align;
             text.color = Color.white;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // Same guard as the HUD labels: a zero-height rect with the
+            // default verticalOverflow (Truncate) can swallow the text.
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             return text;
         }
 

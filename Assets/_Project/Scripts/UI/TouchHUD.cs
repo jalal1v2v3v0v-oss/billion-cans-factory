@@ -51,6 +51,13 @@ namespace BillionCansFactory.UI
         private Text _promptText;
         private Text _toastText;
         private Text _pauseLabel;
+        private Text _pauseTextComponent;
+        private Text _setText;
+        private Text _shopText;
+        private Text _useText;
+        private Text _jumpText;
+        private Text _runText;
+        private Text _dropText;
         private GameObject _pauseText;
         private bool _paused;
 
@@ -66,7 +73,7 @@ namespace BillionCansFactory.UI
             BuildUI();
         }
 
-        private void Start() => RefreshAll();
+        private void Start() => RefreshLanguage();
 
         /// <summary>Poll the targeted machine's status line and the goal progress (4x/second, not every frame).</summary>
         private void Update()
@@ -85,8 +92,8 @@ namespace BillionCansFactory.UI
             {
                 long total = _counter.TotalGenerated;
                 float pct = total > 0 ? 100f * _counter.Processed / total : 0f;
-                _goalText.text = $"Goal: {CanCounterService.FormatShort(_counter.Processed)} / " +
-                    $"{CanCounterService.FormatShort(total)} ({pct:F4}%)";
+                _goalText.text = Strings.Goal(CanCounterService.FormatShort(_counter.Processed),
+                    CanCounterService.FormatShort(total), pct);
             }
         }
 
@@ -98,6 +105,7 @@ namespace BillionCansFactory.UI
             GameEvents.OnMissionUpdated += OnMissionUpdated;
             GameEvents.OnToastMessage += ShowToast;
             GameEvents.OnInteractionPromptChanged += OnPromptChanged;
+            GameSettings.OnLanguageChanged += RefreshLanguage;
         }
 
         private void OnDisable()
@@ -108,6 +116,23 @@ namespace BillionCansFactory.UI
             GameEvents.OnMissionUpdated -= OnMissionUpdated;
             GameEvents.OnToastMessage -= ShowToast;
             GameEvents.OnInteractionPromptChanged -= OnPromptChanged;
+            GameSettings.OnLanguageChanged -= RefreshLanguage;
+        }
+
+        /// <summary>Apply the current language to every HUD label and button.</summary>
+        public void RefreshLanguage()
+        {
+            if (_pauseTextComponent != null) _pauseTextComponent.text = Strings.Paused;
+            if (_pauseLabel != null) _pauseLabel.text = _paused ? Strings.Resume : Strings.Pause;
+            if (_setText != null) _setText.text = Strings.Set;
+            if (_shopText != null) _shopText.text = Strings.Shop;
+            if (_useText != null) _useText.text = Strings.Use;
+            if (_jumpText != null) _jumpText.text = Strings.Jump;
+            if (_runText != null) _runText.text = Strings.Run;
+            if (_dropText != null) _dropText.text = Strings.Drop;
+            RefreshAll();
+            if (_interactor != null && _interactor.CurrentTarget != null)
+                OnPromptChanged(_interactor.CurrentTarget.InteractionLabel);
         }
 
         public void SetInputReader(PlayerInputReader reader) => _inputReader = reader;
@@ -136,18 +161,18 @@ namespace BillionCansFactory.UI
 
         private void OnBalanceChanged(long balance)
         {
-            if (_balanceText != null) _balanceText.text = $"{balance} coins";
+            if (_balanceText != null) _balanceText.text = Strings.Coins(balance);
         }
 
         private void OnCarriedChanged(long carried, long capacity)
         {
-            if (_carriedText != null) _carriedText.text = $"Bag: {carried}/{capacity}";
+            if (_carriedText != null) _carriedText.text = Strings.Bag(carried, capacity);
         }
 
         private void OnTotalProcessedChanged(long total)
         {
             if (_processedText != null)
-                _processedText.text = $"Processed: {CanCounterService.FormatShort(total)} / 1.0B";
+                _processedText.text = Strings.Processed(CanCounterService.FormatShort(total));
         }
 
         private void OnMissionUpdated(string missionId)
@@ -156,20 +181,21 @@ namespace BillionCansFactory.UI
             var mission = _missions?.ActiveMission;
             if (mission == null) { _missionText.text = string.Empty; return; }
             long progress = _missions.GetProgress(mission.missionId);
-            _missionText.text = $"{mission.displayName}  {progress}/{mission.targetAmount}";
+            _missionText.text = Strings.Mission(Strings.MissionName(mission.missionId),
+                progress, mission.targetAmount);
         }
 
         private void OnPromptChanged(string text)
         {
             if (_promptText == null) return;
-            _promptText.text = text ?? string.Empty;
+            _promptText.text = Strings.Prompt(text);
             _promptText.gameObject.SetActive(!string.IsNullOrEmpty(text));
         }
 
         private void ShowToast(string message)
         {
             if (_toastText == null) return;
-            _toastText.text = message;
+            _toastText.text = Strings.Toast(message);
             CancelInvoke(nameof(ClearToast));
             Invoke(nameof(ClearToast), 3f);
         }
@@ -187,7 +213,7 @@ namespace BillionCansFactory.UI
             _paused = !_paused;
             Time.timeScale = _paused ? 0f : 1f;
             if (_pauseText != null) _pauseText.SetActive(_paused);
-            if (_pauseLabel != null) _pauseLabel.text = _paused ? "Resume" : "Pause";
+            if (_pauseLabel != null) _pauseLabel.text = _paused ? Strings.Resume : Strings.Pause;
             var reader = Reader;
             if (reader == null) return;
             var controller = reader.GetComponent<PlayerController>();
@@ -231,7 +257,23 @@ namespace BillionCansFactory.UI
             lookImage.color = new Color(0f, 0f, 0f, 0f); // invisible, still raycastable
             LookArea = lookGO.AddComponent<TouchLookArea>();
 
-            // Joystick (bottom-left).
+            // Joystick (bottom-left). Build #9 shipped it nearly invisible
+            // (a 14% white disc on brown ground) and the player never found
+            // it, so nobody moved in 60 seconds of play: a dark underlay
+            // disc now guarantees contrast against sky and ground alike,
+            // with a brighter ring and knob on top.
+            var joyUnderGO = new GameObject("JoystickUnderlay");
+            joyUnderGO.transform.SetParent(root, false);
+            var joyUnder = joyUnderGO.AddComponent<RectTransform>();
+            joyUnder.anchorMin = Vector2.zero;
+            joyUnder.anchorMax = Vector2.zero;
+            joyUnder.anchoredPosition = new Vector2(170f, 170f);
+            joyUnder.sizeDelta = new Vector2(300f, 300f);
+            var joyUnderImage = joyUnderGO.AddComponent<Image>();
+            joyUnderImage.sprite = MakeCircleSprite(new Color(0f, 0f, 0f, 0.45f));
+            joyUnderImage.color = Color.white;
+            joyUnderImage.raycastTarget = false; // never eats touches
+
             var joyGO = new GameObject("Joystick");
             joyGO.transform.SetParent(root, false);
             var joyBg = joyGO.AddComponent<RectTransform>();
@@ -240,7 +282,7 @@ namespace BillionCansFactory.UI
             joyBg.anchoredPosition = new Vector2(170f, 170f);
             joyBg.sizeDelta = new Vector2(260f, 260f);
             var joyImage = joyGO.AddComponent<Image>();
-            joyImage.sprite = MakeCircleSprite(new Color(1f, 1f, 1f, 0.14f));
+            joyImage.sprite = MakeCircleSprite(new Color(1f, 1f, 1f, 0.32f));
             joyImage.color = Color.white;
 
             var knobGO = new GameObject("Knob");
@@ -249,9 +291,9 @@ namespace BillionCansFactory.UI
             knob.anchorMin = new Vector2(0.5f, 0.5f);
             knob.anchorMax = new Vector2(0.5f, 0.5f);
             knob.anchoredPosition = Vector2.zero;
-            knob.sizeDelta = new Vector2(120f, 120f);
+            knob.sizeDelta = new Vector2(130f, 130f);
             var knobImage = knobGO.AddComponent<Image>();
-            knobImage.sprite = MakeCircleSprite(new Color(1f, 1f, 1f, 0.45f));
+            knobImage.sprite = MakeCircleSprite(new Color(1f, 1f, 1f, 0.85f));
             knobImage.color = Color.white;
 
             Joystick = joyGO.AddComponent<TouchJoystick>();
@@ -281,8 +323,8 @@ namespace BillionCansFactory.UI
             // Pause overlay text.
             _pauseText = Label(root, "PauseText", 44, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero).gameObject;
-            var pauseTextComponent = _pauseText.GetComponent<Text>();
-            if (pauseTextComponent != null) pauseTextComponent.text = "Paused";
+            _pauseTextComponent = _pauseText.GetComponent<Text>();
+            if (_pauseTextComponent != null) _pauseTextComponent.text = Strings.Paused;
             _pauseText.SetActive(false);
 
             // Action buttons (bottom-right, above the look area).
@@ -292,30 +334,36 @@ namespace BillionCansFactory.UI
                 new Color(0.15f, 0.55f, 0.25f, 0.9f),
                 () => Reader?.OnInteractButton());
             interact.GetComponentInChildren<Text>().fontSize = 34;
-            ActionButton(root, "JumpButton", "Jump", br,
+            _useText = interact.GetComponentInChildren<Text>();
+            var jumpGO = ActionButton(root, "JumpButton", "Jump", br,
                 new Vector2(150f, 100f), new Vector2(-330f, 95f),
                 new Color(0.2f, 0.35f, 0.6f, 0.9f),
                 () => Reader?.OnJumpButton());
+            _jumpText = jumpGO.GetComponentInChildren<Text>();
             var run = ActionButton(root, "RunButton", "Run", br,
                 new Vector2(150f, 100f), new Vector2(-130f, 235f),
                 new Color(0.6f, 0.45f, 0.15f, 0.9f), null);
+            _runText = run.GetComponentInChildren<Text>();
             AddHold(run, held => Reader?.SetRunHeld(held));
-            ActionButton(root, "DropButton", "Drop", br,
+            var dropGO = ActionButton(root, "DropButton", "Drop", br,
                 new Vector2(130f, 80f), new Vector2(-330f, 235f),
                 new Color(0.5f, 0.2f, 0.2f, 0.9f),
                 () => Reader?.OnDropButton());
+            _dropText = dropGO.GetComponentInChildren<Text>();
 
             // Settings button (top-right, left of shop).
-            ActionButton(root, "SettingsButton", "Set", new Vector2(1f, 1f),
+            var setGO = ActionButton(root, "SettingsButton", "Set", new Vector2(1f, 1f),
                 new Vector2(130f, 70f), new Vector2(-375f, -45f),
                 new Color(0.25f, 0.25f, 0.28f, 0.9f),
                 () => { AudioManager.PlayClick(); OnSettingsButtonPressed?.Invoke(); });
+            _setText = setGO.GetComponentInChildren<Text>();
 
             // Shop button (top-right, left of pause).
-            ActionButton(root, "ShopButton", "Shop", new Vector2(1f, 1f),
+            var shopGO = ActionButton(root, "ShopButton", "Shop", new Vector2(1f, 1f),
                 new Vector2(130f, 70f), new Vector2(-230f, -45f),
                 new Color(0.6f, 0.45f, 0.1f, 0.9f),
                 () => { AudioManager.PlayClick(); OnShopButtonPressed?.Invoke(); });
+            _shopText = shopGO.GetComponentInChildren<Text>();
 
             // Pause button (top-right).
             var pause = ActionButton(root, "PauseButton", "Pause", new Vector2(1f, 1f),
@@ -347,6 +395,11 @@ namespace BillionCansFactory.UI
             text.alignment = align;
             text.color = Color.white;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // Build #9 shipped with an invisible top bar: these labels use
+            // Upper* alignment on a zero-height rect, and the default
+            // verticalOverflow (Truncate) drops every line that starts
+            // below the rect. Overflow lets the text draw past the rect.
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             var shadow = rect.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
             shadow.effectDistance = new Vector2(2f, -2f);

@@ -50,6 +50,7 @@ namespace BillionCansFactory.Save
         public bool invertY;
         public bool hapticsEnabled = true;
         public bool cameraShakeEnabled = true;
+        public int language = 1; // 0 English, 1 Arabic
 
         [Serializable]
         public class SaveCanEntry

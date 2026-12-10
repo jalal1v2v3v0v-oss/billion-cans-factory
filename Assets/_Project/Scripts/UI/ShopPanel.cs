@@ -27,14 +27,18 @@ namespace BillionCansFactory.UI
         private UpgradeService _upgrades;
         private Wallet _wallet;
         private GameObject _root;
+        private Text _titleText;
         private readonly List<Row> _rows = new List<Row>();
         private Font _font;
 
         private class Row
         {
             public UpgradeDefinition Definition;
+            public Text NameText;
+            public Text EffectText;
             public Text LevelText;
             public Text CostText;
+            public Text BuyText;
             public Button BuyButton;
         }
 
@@ -45,8 +49,30 @@ namespace BillionCansFactory.UI
             BuildUI();
         }
 
-        private void OnEnable() => GameEvents.OnBalanceChanged += OnBalanceChanged;
-        private void OnDisable() => GameEvents.OnBalanceChanged -= OnBalanceChanged;
+        private void OnEnable()
+        {
+            GameEvents.OnBalanceChanged += OnBalanceChanged;
+            GameSettings.OnLanguageChanged += RefreshLanguage;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnBalanceChanged -= OnBalanceChanged;
+            GameSettings.OnLanguageChanged -= RefreshLanguage;
+        }
+
+        /// <summary>Apply the current language to the title and all rows.</summary>
+        public void RefreshLanguage()
+        {
+            if (_titleText != null) _titleText.text = Strings.ShopTitle;
+            foreach (var row in _rows)
+            {
+                if (row.NameText != null) row.NameText.text = Strings.UpgradeName(row.Definition.upgradeId);
+                if (row.EffectText != null) row.EffectText.text = Strings.UpgradeEffect(row.Definition);
+                if (row.BuyText != null) row.BuyText.text = Strings.Buy;
+            }
+            Refresh();
+        }
 
         public void Bind(UpgradeApplier applier)
         {
@@ -59,7 +85,7 @@ namespace BillionCansFactory.UI
             if (_root == null) return;
             bool open = !_root.activeSelf;
             _root.SetActive(open);
-            if (open) Refresh();
+            if (open) RefreshLanguage();
             OnVisibilityChanged?.Invoke(open);
         }
 
@@ -85,8 +111,8 @@ namespace BillionCansFactory.UI
                 int level = _upgrades.GetLevel(def);
                 bool maxed = _upgrades.IsMaxed(def);
                 long cost = _upgrades.NextCost(def);
-                row.LevelText.text = $"Lv {level}/{def.maxLevel}";
-                row.CostText.text = maxed ? "MAX" : $"{cost} coins";
+                row.LevelText.text = Strings.Level(level, def.maxLevel);
+                row.CostText.text = maxed ? Strings.Max : Strings.Cost(cost);
                 row.BuyButton.interactable = !maxed && _wallet != null && _wallet.CanAfford(cost);
             }
         }
@@ -103,7 +129,7 @@ namespace BillionCansFactory.UI
             }
             _applier.ApplyAll();
             GameEvents.RaiseUpgradePurchased(def.upgradeId);
-            GameEvents.RaiseToast($"Bought {def.displayName} Lv {_upgrades.GetLevel(def)}.");
+            GameEvents.RaiseToast(Strings.Bought(Strings.UpgradeName(def.upgradeId), _upgrades.GetLevel(def)));
             AudioManager.PlayBuy();
             Haptics.Play();
             Refresh();
@@ -152,7 +178,7 @@ namespace BillionCansFactory.UI
             // Title + close.
             var title = Label(panel.transform, "Title", 36, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -40f));
-            title.text = "Shop — Upgrades";
+            _titleText = title;
             var close = ActionButton(panel.transform, "CloseButton", "X", new Vector2(1f, 1f),
                 new Vector2(70f, 60f), new Vector2(-50f, -40f),
                 new Color(0.5f, 0.2f, 0.2f, 0.95f), Close);
@@ -187,14 +213,16 @@ namespace BillionCansFactory.UI
             var bg = rowGO.AddComponent<Image>();
             bg.color = new Color(1f, 1f, 1f, 0.08f);
 
+            var row = new Row { Definition = def };
             var name = Label(rowGO.transform, "Name", 28, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f));
-            name.text = def.displayName;
+            name.text = Strings.UpgradeName(def.upgradeId);
+            row.NameText = name;
             var effect = Label(rowGO.transform, "Effect", 22, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(300f, 0f));
-            effect.text = EffectText(def);
+            effect.text = Strings.UpgradeEffect(def);
+            row.EffectText = effect;
 
-            var row = new Row { Definition = def };
             row.LevelText = Label(rowGO.transform, "Level", 24, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(120f, 0f));
             row.CostText = Label(rowGO.transform, "Cost", 24, TextAnchor.MiddleCenter,
@@ -203,19 +231,9 @@ namespace BillionCansFactory.UI
                 new Vector2(150f, 52f), new Vector2(-90f, 0f),
                 new Color(0.15f, 0.55f, 0.25f, 0.95f), () => Buy(row));
             row.BuyButton = buy.GetComponent<Button>();
+            row.BuyText = buy.GetComponentInChildren<Text>();
             return row;
         }
-
-        private static string EffectText(UpgradeDefinition def) => def.kind switch
-        {
-            UpgradeKind.BagCapacity => $"+{(int)def.effectPerLevel} bag slots / level",
-            UpgradeKind.MoveSpeed => $"+{def.effectPerLevel} m/s / level",
-            UpgradeKind.ProcessingSpeed => $"+{def.effectPerLevel * 100f:F0}% machine speed / level",
-            UpgradeKind.MachineCapacity => $"+{(int)def.effectPerLevel} buffer slots / level",
-            UpgradeKind.ConveyorSpeed => $"+{def.effectPerLevel * 100f:F0}% belt speed / level",
-            UpgradeKind.SellPrice => $"+{def.effectPerLevel * 100f:F0}% sell price / level",
-            _ => string.Empty,
-        };
 
         private Text Label(Transform parent, string name, int fontSize, TextAnchor align,
             Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos)
@@ -232,6 +250,9 @@ namespace BillionCansFactory.UI
             text.alignment = align;
             text.color = Color.white;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // Guard: a zero-height rect with the default verticalOverflow
+            // (Truncate) can swallow the text (see TouchHUD).
+            text.verticalOverflow = VerticalWrapMode.Overflow;
             return text;
         }
 

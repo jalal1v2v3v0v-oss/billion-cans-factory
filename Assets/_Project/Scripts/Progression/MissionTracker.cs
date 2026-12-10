@@ -3,6 +3,7 @@ using BillionCansFactory.Audio;
 using BillionCansFactory.Cans;
 using BillionCansFactory.Core;
 using BillionCansFactory.Economy;
+using BillionCansFactory.UI;
 using UnityEngine;
 
 namespace BillionCansFactory.Progression
@@ -222,7 +223,8 @@ namespace BillionCansFactory.Progression
 
             if (_wallet != null && mission.rewardMoney > 0)
                 _wallet.Add(mission.rewardMoney);
-            GameEvents.RaiseToast($"Mission complete: {mission.displayName}! +{mission.rewardMoney} coins.");
+            GameEvents.RaiseToast(Strings.MissionComplete(
+                Strings.MissionName(mission.missionId), mission.rewardMoney));
             _chainIndex++;
             if (_chainIndex < _chain.Count)
                 _missions.SetActiveMission(_chain[_chainIndex]);
