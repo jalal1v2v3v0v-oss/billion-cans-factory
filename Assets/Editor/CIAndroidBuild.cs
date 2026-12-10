@@ -96,7 +96,12 @@ namespace BillionCansFactory.Editor
         private static void ConfigurePlayer()
         {
             BuildSetup.ApplyReleaseSettings();
-            // Input System is required by the touch HUD's EventSystem module.
+            // Input System is required by the touch HUD's EventSystem module
+            // and by PlayerInputReader — the game uses ONLY the new Input
+            // System, so set the handler to 1 (Input System Package).
+            // "Both" (2) is NOT supported on Android (Unity logs a warning
+            // and the UI input module may receive no touches), which would
+            // leave every menu button dead even with an EventSystem present.
             // PlayerSettings is a static class, so the active input handler
             // is set through the ProjectSettings asset instead (0 = Input
             // Manager, 1 = Input System Package, 2 = Both).
@@ -111,13 +116,13 @@ namespace BillionCansFactory.Editor
                 var inputSetting = serialized.FindProperty("activeInputHandler");
                 if (inputSetting != null)
                 {
-                    inputSetting.intValue = 2; // Both: new Input System plus compatibility.
+                    inputSetting.intValue = 1; // Input System Package only.
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
                 else
                 {
                     Debug.LogWarning("[CI] 'activeInputHandler' not found in ProjectSettings; " +
-                        "set it to Both in Player Settings or touch UI may not respond.");
+                        "set it to Input System Package in Player Settings or touch UI may not respond.");
                 }
             }
             AssetDatabase.SaveAssets();

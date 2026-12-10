@@ -39,6 +39,7 @@ namespace BillionCansFactory.UI
         {
             GameSettings.LoadFromPlayerPrefs();
             _saveService = ServiceRegistry.Get<SaveService>() ?? new SaveService();
+            GameBootstrapper.EnsureEventSystem();
             BuildUI();
             var settingsGO = new GameObject("SettingsPanel");
             _settingsPanel = settingsGO.AddComponent<SettingsPanel>();

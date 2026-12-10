@@ -3,6 +3,8 @@ using BillionCansFactory.Economy;
 using BillionCansFactory.Progression;
 using BillionCansFactory.Save;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 
 namespace BillionCansFactory.Core
@@ -32,7 +34,26 @@ namespace BillionCansFactory.Core
             DontDestroyOnLoad(gameObject);
             GameSettings.LoadFromPlayerPrefs();
             RegisterServices();
+            EnsureEventSystem();
             SetState(GameState.Boot);
+        }
+
+        /// <summary>
+        /// Creates the UI EventSystem (with the new Input System's UI module)
+        /// if the game has none yet, and keeps it alive across scene loads.
+        /// Without it, no UI button in any scene receives touches — the main
+        /// menu rendered fine in build #8 but New Game / Continue / Settings
+        /// were all dead. GameplayBootstrap has the same guard for the
+        /// gameplay scene; this one covers the menu (and any scene entered
+        /// without the bootstrap).
+        /// </summary>
+        public static void EnsureEventSystem()
+        {
+            if (FindObjectOfType<EventSystem>() != null) return;
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+            go.AddComponent<InputSystemUIInputModule>();
+            DontDestroyOnLoad(go);
         }
 
         private void Start()
