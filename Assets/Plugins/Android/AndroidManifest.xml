@@ -11,6 +11,16 @@
     - installLocation auto: the game may live on external storage.
   The package name, version and target SDK come from Player Settings
   (BuildSetup.cs sets them); do not hard-code them here.
+
+  UNITY 6 — GAMEACTIVITY ENTRY POINT (do not change back to the legacy
+  UnityPlayerActivity): Unity 6 defaults to the GameActivity entry
+  point (com.unity3d.player.UnityPlayerGameActivity + libgame.so).
+  Declaring the legacy UnityPlayerActivity made the merged manifest's
+  only launchable activity come out android:enabled="false" without
+  the android.app.lib_name meta-data — the APK installed (build #7)
+  but could not be launched at all. The canonical GameActivity shape
+  below (explicit enabled/exported, BaseUnityGameActivityTheme,
+  android.app.lib_name="game") is required.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -20,16 +30,19 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
 
     <application android:allowBackup="true" android:fullBackupContent="true">
-        <activity android:name="com.unity3d.player.UnityPlayerActivity"
+        <activity android:name="com.unity3d.player.UnityPlayerGameActivity"
+            android:theme="@style/BaseUnityGameActivityTheme"
             android:screenOrientation="sensorLandscape"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
             android:launchMode="singleTask"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+            <meta-data android:name="android.app.lib_name" android:value="game" />
         </activity>
     </application>
 </manifest>
