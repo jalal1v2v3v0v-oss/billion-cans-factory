@@ -11,7 +11,14 @@ using UnityEngine;
 
 namespace BillionCansFactory.Editor
 {
-    /// <summary>CI entry point used by GameCI to generate required scenes and build an Android APK.</summary>
+    /// <summary>
+    /// CI entry point used by GameCI to generate required scenes and build an Android APK.
+    /// PreExport() is the Unity Build Automation entry point: it only prepares the
+    /// project (generates scenes, applies release Player settings) and returns —
+    /// Build Automation itself exports the player afterwards. It must NOT call
+    /// BuildPipeline.BuildPlayer or exit the Editor, or the export directory
+    /// stays empty and the build fails ("Export directory is empty").
+    /// </summary>
     public static class CIAndroidBuild
     {
         private const string OutputPath = "build/Android/BillionCansFactory.apk";
@@ -21,6 +28,16 @@ namespace BillionCansFactory.Editor
             "Assets/_Project/Scenes/01_MainMenu.unity",
             "Assets/_Project/Scenes/02_Gameplay.unity"
         };
+
+        /// <summary>Unity Build Automation pre-export method: prepare only, then return.</summary>
+        public static void PreExport()
+        {
+            EnsureProjectFolders();
+            EnsureScenes();
+            ConfigurePlayer();
+            Debug.Log("[CI] PreExport done: scenes generated and release settings applied; " +
+                "Build Automation will export the player.");
+        }
 
         public static void Build()
         {

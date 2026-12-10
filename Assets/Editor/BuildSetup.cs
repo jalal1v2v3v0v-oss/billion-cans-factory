@@ -33,7 +33,7 @@ namespace BillionCansFactory.Editor
         public const string Version = "1.0.0";
         public const int AndroidVersionCode = 1;
 
-        public const int AndroidMinApi = 24; // Android 7.0
+        public const int AndroidMinApi = 25; // Android 7.1 — Unity 6 minimum
         // Android 16 (API 36) as a raw number: the enum in older Unity
         // versions stops at 34/35, but the value is just an int under
         // the hood, and the Android build writes it into the manifest.
