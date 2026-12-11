@@ -21,7 +21,7 @@ namespace BillionCansFactory.UI
         private GameObject _root;
         private Font _font;
         private Text _titleText;
-        private readonly Text[] _lines = new Text[7];
+        private readonly Text[] _lines = new Text[10]; // +3 daily quests (Batch B)
 
         private void Awake() => BuildUI();
 
@@ -56,6 +56,7 @@ namespace BillionCansFactory.UI
                 ? 100.0 * processed / counter.TotalGenerated : 0.0;
             var span = System.TimeSpan.FromSeconds(GameStats.PlaytimeSeconds);
             string hms = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
+            var questLines = World.BatchBExtras.QuestLines();
             string[] values =
             {
                 Strings.StatCollected(GameStats.TotalCollected),
@@ -65,6 +66,7 @@ namespace BillionCansFactory.UI
                 Strings.StatWorkers(upgrades?.GetLevelById("hire_worker") ?? 0),
                 Strings.StatPlaytime(hms),
                 Strings.StatGoal(pct.ToString("F6")),
+                questLines[0], questLines[1], questLines[2],
             };
             for (int i = 0; i < _lines.Length && i < values.Length; i++)
                 if (_lines[i] != null) _lines[i].text = values[i];
@@ -100,7 +102,7 @@ namespace BillionCansFactory.UI
             var panelRect = panel.AddComponent<RectTransform>();
             panelRect.anchorMin = new Vector2(0.5f, 0.5f);
             panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = new Vector2(760f, 560f);
+            panelRect.sizeDelta = new Vector2(760f, 740f);
             panelRect.anchoredPosition = Vector2.zero;
             panel.AddComponent<Image>().color = UiStyle.PanelDark;
 
@@ -127,10 +129,10 @@ namespace BillionCansFactory.UI
                         : new Color(1f, 1f, 1f, 0.02f));
                 bg.offsetMin = new Vector2(16f, y - 28f);
                 bg.offsetMax = new Vector2(-16f, y + 28f);
-                _lines[i] = Label(panel.transform, "StatLine" + i, 30,
+                _lines[i] = Label(panel.transform, "StatLine" + i, 27,
                     TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(44f, y));
-                y -= 62f;
+                y -= 60f;
             }
             _root.SetActive(false);
         }

@@ -1704,6 +1704,9 @@ namespace BillionCansFactory.World
                     new Vector3(11f, 0f, 0.5f), new Vector3(-13f, 0f, 7f),
                 },
                 new[] { "", "south_yard", "east_yard", "west_yard" });
+            // Batch B: Billion Monument, special orders, daily quests.
+            var batchBGO = new GameObject("BatchBExtras");
+            batchBGO.AddComponent<BatchBExtras>();
             arrow.Init(_playerTransform, pilePosition, kioskPosition,
                 new Vector3(-2f, 0f, -10f),
                 new Vector3(10f, 0f, 4f),

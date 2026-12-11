@@ -20,6 +20,14 @@ namespace BillionCansFactory.Core
         public static Vector3 PlayerPosition;
         public static bool HasPlayerPosition;
 
+        // Batch B event hooks (special orders + daily quests).
+        // Invoked by CanCounterService / Wallet / EconomyService;
+        // subscribed by BatchBExtras. Material is (int)CanMaterial.
+        public static System.Action<long> OnCollected;
+        public static System.Action<long> OnProcessed;
+        public static System.Action<long> OnEarned;
+        public static System.Action<int, long, long> OnSold;
+
         private static float _goldenUntil = -1f;
 
         public static bool GoldenActive => Time.time < _goldenUntil;

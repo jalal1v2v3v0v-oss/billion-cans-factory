@@ -254,6 +254,54 @@ namespace BillionCansFactory.UI
         public static string GoldenTimer(int seconds) =>
             T($"x2 prices: {seconds}s", $"الأسعار ×2: {seconds} ث");
 
+        // ---------- Batch B: monument, special orders, daily quests ----------
+        /// <summary>Material display name in LOGICAL order.</summary>
+        public static string MaterialName(int material) => material switch
+        {
+            1 => Arabic ? "ألمنيوم" : "Aluminum",
+            2 => Arabic ? "زجاج" : "Glass",
+            3 => Arabic ? "مختلط" : "Mixed",
+            _ => Arabic ? "بلاستيك" : "Plastic",
+        };
+
+        public static string OrderTitle => T("Special order", "طلب خاص");
+        public static string OrderCard(string materialLogical, long progress,
+            long target, int secondsLeft, long reward) =>
+            T($"Sell {target} {materialLogical} cans  {progress}/{target}\n" +
+              $"Bonus +{reward} coins   {secondsLeft}s left",
+              $"بِع {target} علبة {materialLogical}  {progress}/{target}\n" +
+              $"مكافأة +{reward} عملة   بقي {secondsLeft} ث");
+        public static string OrderNew(string materialLogical, long target,
+            long reward) =>
+            T($"Special order: sell {target} {materialLogical} cans for a +{reward} coin bonus!",
+                $"طلب خاص: بِع {target} علبة {materialLogical} لمكافأة +{reward} عملة!");
+        public static string OrderDone(long reward) =>
+            T($"Special order complete! +{reward} coins.",
+                $"اكتمل الطلب الخاص! +{reward} عملة.");
+        public static string OrderExpired =>
+            T("The special order expired.", "انتهت مهلة الطلب الخاص.");
+        public static string MonumentMilestone(string processed) =>
+            T($"Billion Monument milestone: {processed} cans processed!",
+                $"مرحلة جديدة في نصب المليار: عولجت {processed} علبة!");
+
+        public static string DailyQuestsTitle =>
+            T("Daily quests", "المهام اليومية");
+        public static string QuestCollect(long progress, long target,
+            long reward, bool done) =>
+            T($"Daily: collect {target} cans  {progress}/{target}  (+{reward}){(done ? " ✓" : "")}",
+                $"يومية: اجمع {target} علبة  {progress}/{target}  (+{reward}){(done ? " ✓" : "")}");
+        public static string QuestEarn(long progress, long target,
+            long reward, bool done) =>
+            T($"Daily: earn {target} coins  {progress}/{target}  (+{reward}){(done ? " ✓" : "")}",
+                $"يومية: اربح {target} عملة  {progress}/{target}  (+{reward}){(done ? " ✓" : "")}");
+        public static string QuestProcess(long progress, long target,
+            long reward, bool done) =>
+            T($"Daily: process {target} cans  {progress}/{target}  (+{reward}){(done ? " ✓" : "")}",
+                $"يومية: عالج {target} علبة  {progress}/{target}  (+{reward}){(done ? " ✓" : "")}");
+        public static string QuestDone(long reward) =>
+            T($"Daily quest complete! +{reward} coins.",
+                $"اكتملت مهمة يومية! +{reward} عملة.");
+
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>
             T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");

@@ -176,6 +176,24 @@ namespace BillionCansFactory.Core
             return material;
         }
 
+        /// <summary>
+        /// Translucent glass (Batch B Billion Monument): clones the
+        /// pinned Unlit/Transparent template (BCFText) and tints it
+        /// with alpha, so no new shader needs to survive stripping.
+        /// </summary>
+        public static Material Glass(Color color)
+        {
+            Load();
+            Material material = _textTemplate != null
+                ? new Material(_textTemplate)
+                : CreateFallback("Unlit/Transparent");
+            if (material == null) return null;
+            material.mainTexture = null;
+            material.color = color;
+            material.renderQueue = 3000;
+            return material;
+        }
+
         private static Material CreateFallback(string shaderName)
         {
             Shader shader = Shader.Find(shaderName);

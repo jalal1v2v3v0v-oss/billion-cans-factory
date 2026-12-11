@@ -65,6 +65,10 @@ namespace BillionCansFactory.Economy
             if (price <= 0) return 0;
             _wallet.Add(price);
             _counter.RegisterProcessed(batch.Quantity);
+            // Batch B special orders count cans SOLD by material
+            // (manual kiosk + packer both funnel through here).
+            GameStats.OnSold?.Invoke((int)batch.Material,
+                batch.Quantity, price);
             return price;
         }
     }

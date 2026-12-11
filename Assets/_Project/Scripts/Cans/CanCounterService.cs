@@ -41,6 +41,7 @@ namespace BillionCansFactory.Cans
             Remaining -= quantity;
             Collected += quantity;
             GameStats.TotalCollected += quantity; // Batch A lifetime stat
+            GameStats.OnCollected?.Invoke(quantity); // Batch B quests
             InTransit += quantity;
             Notify();
         }
@@ -52,6 +53,7 @@ namespace BillionCansFactory.Cans
             quantity = Math.Min(quantity, Collected + InTransit);
             if (quantity <= 0) return;
             Processed += quantity;
+            GameStats.OnProcessed?.Invoke(quantity); // Batch B quests
             Collected = Math.Max(0, Collected - quantity);
             InTransit = Math.Max(0, InTransit - quantity);
             Notify();
