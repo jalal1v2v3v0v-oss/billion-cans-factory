@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BillionCansFactory.Core
@@ -30,6 +31,10 @@ namespace BillionCansFactory.Core
         private static Material _template;
         private static Material _particleTemplate;
         private static bool _loaded;
+        private static readonly Dictionary<Color, Material> SharedCache =
+            new Dictionary<Color, Material>();
+        private static readonly Dictionary<Color, Material> EmissiveCache =
+            new Dictionary<Color, Material>();
 
         private static void Load()
         {
@@ -47,6 +52,43 @@ namespace BillionCansFactory.Core
                 ? new Material(_template)
                 : CreateFallback("Standard");
             if (material != null) material.color = color;
+            return material;
+        }
+
+        /// <summary>
+        /// A SHARED material for static dressing of one colour (visual
+        /// upgrade batch: hundreds of primitive parts would otherwise
+        /// clone hundreds of materials). Never mutate the returned
+        /// material — anything that re-tints at runtime (status
+        /// lights, cans) must use Tinted() instead.
+        /// </summary>
+        public static Material Shared(Color color)
+        {
+            if (SharedCache.TryGetValue(color, out Material cached) && cached != null)
+                return cached;
+            Material material = Tinted(color);
+            if (material != null) SharedCache[color] = material;
+            return material;
+        }
+
+        /// <summary>
+        /// Shared emissive-look material (windows, lamp glow): the
+        /// colour also drives _EmissionColor so it reads as lit even
+        /// in shadow. Same never-mutate rule as Shared().
+        /// </summary>
+        public static Material Emissive(Color color, float intensity = 0.65f)
+        {
+            if (EmissiveCache.TryGetValue(color, out Material cached) && cached != null)
+                return cached;
+            Material material = Tinted(color);
+            if (material != null)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", color * intensity);
+                material.globalIlluminationFlags =
+                    MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                EmissiveCache[color] = material;
+            }
             return material;
         }
 

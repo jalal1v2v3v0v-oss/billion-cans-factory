@@ -144,21 +144,49 @@ namespace BillionCansFactory.World
 
         private static void BuildLighting()
         {
+            // Warm afternoon sun with shadows. QualityManager owns the
+            // on/off switch (QualitySettings.shadows per level: Low =
+            // off, Medium = hard, High = all), so the light only needs
+            // sensible shadow settings of its own.
             var sunGO = new GameObject("Sun");
             var sun = sunGO.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.intensity = 1.1f;
-            sunGO.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.6f, 0.65f, 0.7f);
+            sun.color = new Color(1f, 0.92f, 0.78f);
+            sun.intensity = 1.15f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.85f;
+            sun.shadowBias = 0.05f;
+            sun.shadowNormalBias = 0.4f;
+            sunGO.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            QualitySettings.shadowDistance = 45f;
+            QualitySettings.shadowCascades = 2;
+
+            // Hemisphere ambient: sky blue from above, warm ground
+            // bounce from below — much less flat than the old flat grey.
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.68f, 0.85f);
+            RenderSettings.ambientEquatorColor = new Color(0.62f, 0.62f, 0.55f);
+            RenderSettings.ambientGroundColor = new Color(0.42f, 0.36f, 0.26f);
+
+            // Light haze so the hills sit back; colour matches the
+            // camera background set in BuildPlayer (no skybox asset
+            // exists in the generated scene, so the camera clears to
+            // this sky colour and fog blends the horizon into it).
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = SkyColor;
+            RenderSettings.fogStartDistance = 32f;
+            RenderSettings.fogEndDistance = 95f;
         }
+
+        private static readonly Color SkyColor = new Color(0.62f, 0.78f, 0.92f);
 
         private static void BuildGround()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.localScale = new Vector3(4f, 1f, 4f); // 40 x 40 m
-            SetColor(ground, new Color(0.55f, 0.48f, 0.35f));
+            SetColor(ground, new Color(0.52f, 0.5f, 0.33f));
             // Build #11: the player fell straight through the ground on
             // the first frames and never came back (the factory appeared
             // above, the world vanished). A Plane's MeshCollider is
@@ -186,6 +214,7 @@ namespace BillionCansFactory.World
             var collider = pileGO.AddComponent<SphereCollider>();
             collider.center = new Vector3(0f, 1.2f, 0f);
             collider.radius = 4.5f;
+            DressPile(pileGO, 64, 20261211);
             return pileGO.AddComponent<CanWorldSpawner>();
         }
 
@@ -197,12 +226,44 @@ namespace BillionCansFactory.World
             collider.center = new Vector3(0f, 1.25f, 0f);
             collider.size = new Vector3(2.6f, 2.5f, 2f);
             kioskGO.AddComponent<SellPoint>();
-            CreateBox("KioskBase", kioskPosition + new Vector3(0f, 0.6f, 0f),
-                new Vector3(2.4f, 1.2f, 1.6f), new Color(0.15f, 0.55f, 0.25f), removeCollider: true);
-            CreateBox("KioskRoof", kioskPosition + new Vector3(0f, 2.2f, 0f),
-                new Vector3(2.8f, 0.15f, 2f), new Color(0.7f, 0.2f, 0.2f), removeCollider: true);
-            CreateBox("KioskCounter", kioskPosition + new Vector3(0f, 1.05f, 0.9f),
-                new Vector3(2.4f, 0.9f, 0.3f), new Color(0.75f, 0.7f, 0.6f), removeCollider: true);
+
+            // Booth: green base, cream counter facing the yard (+Z),
+            // four posts, slanted red canopy, sign board under the
+            // SELL text (added in BuildFactoryShell at y 3).
+            Vector3 p = kioskPosition;
+            var green = new Color(0.15f, 0.55f, 0.25f);
+            var cream = new Color(0.85f, 0.8f, 0.68f);
+            var wood = new Color(0.45f, 0.32f, 0.18f);
+            CreateBox("KioskBase", p + new Vector3(0f, 0.55f, 0f),
+                new Vector3(2.4f, 1.1f, 1.6f), green, removeCollider: true);
+            CreateBox("KioskBackPanel", p + new Vector3(0f, 1.7f, -0.72f),
+                new Vector3(2.4f, 1.3f, 0.12f), cream, removeCollider: true);
+            CreateBox("KioskCounter", p + new Vector3(0f, 1.12f, 0.85f),
+                new Vector3(2.6f, 0.1f, 0.55f), wood, removeCollider: true);
+            CreateBox("KioskCounterFront", p + new Vector3(0f, 0.6f, 1.05f),
+                new Vector3(2.6f, 1.0f, 0.1f), cream, removeCollider: true);
+            foreach (float sx in new[] { -1.15f, 1.15f })
+                foreach (float sz in new[] { -0.75f, 0.95f })
+                    CreateCyl("KioskPost", p + new Vector3(sx, 1.35f, sz),
+                        0.06f, 2.7f, wood);
+            // Canopy: slanted slab + front fascia stripe.
+            CreatePrim("KioskCanopy", PrimitiveType.Cube,
+                p + new Vector3(0f, 2.78f, 0.1f), new Vector3(3.1f, 0.12f, 2.5f),
+                new Color(0.72f, 0.2f, 0.18f), new Vector3(7f, 0f, 0f));
+            CreatePrim("KioskFascia", PrimitiveType.Cube,
+                p + new Vector3(0f, 2.62f, 1.32f), new Vector3(3.1f, 0.34f, 0.08f),
+                cream, new Vector3(7f, 0f, 0f));
+            // Sign board behind the SELL text + two stubs to the canopy.
+            CreateBox("KioskSignBoard", p + new Vector3(0f, 3.05f, -0.12f),
+                new Vector3(1.9f, 0.75f, 0.08f), new Color(0.08f, 0.12f, 0.09f),
+                removeCollider: true);
+            // Crates + barrel cluster beside the booth.
+            CreateBox("KioskCrate1", p + new Vector3(1.9f, 0.4f, 0.6f),
+                new Vector3(0.8f, 0.8f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBox("KioskCrate2", p + new Vector3(1.85f, 1.15f, 0.55f),
+                new Vector3(0.65f, 0.65f, 0.65f), new Color(0.55f, 0.4f, 0.22f));
+            CreateBarrel(p + new Vector3(-1.9f, 0.5f, 0.7f));
+            CreateBarrel(p + new Vector3(-2.5f, 0.5f, 0.1f));
         }
 
         // ---------- Factory (Phase C) ----------
@@ -210,28 +271,163 @@ namespace BillionCansFactory.World
         private void BuildFactoryShell()
         {
             // Open-front factory building around the machine line
-            // (z = -10, x -2..16): back + side walls, roof slab and a big
-            // sign, so the line reads as a factory, not floating boxes.
-            // Build #9 had no shell at all — from spawn the line was a
-            // row of small coloured boxes on an empty plain.
+            // (z = -10, x -2..16): back + side walls with window
+            // strips, front pillars + header beam (the entrance faces
+            // spawn), overhanging roof, chimney with smoke, big sign.
+            // All dressing is collider-free so interaction raycasts and
+            // walking are exactly as before.
+            var wall = new Color(0.42f, 0.46f, 0.52f);
+            var wallDark = new Color(0.3f, 0.33f, 0.4f);
+            var trim = new Color(0.85f, 0.55f, 0.15f);
+            var window = new Color(0.62f, 0.82f, 0.95f);
+
             CreateBox("FactoryBackWall", new Vector3(7f, 2.5f, -12.5f),
-                new Vector3(24f, 5f, 0.4f), new Color(0.22f, 0.25f, 0.32f), removeCollider: true);
+                new Vector3(24f, 5f, 0.4f), wall, removeCollider: true);
             CreateBox("FactoryLeftWall", new Vector3(-4.5f, 2.5f, -11f),
-                new Vector3(0.4f, 5f, 3.5f), new Color(0.22f, 0.25f, 0.32f), removeCollider: true);
+                new Vector3(0.4f, 5f, 3.5f), wall, removeCollider: true);
             CreateBox("FactoryRightWall", new Vector3(18.5f, 2.5f, -11f),
-                new Vector3(0.4f, 5f, 3.5f), new Color(0.22f, 0.25f, 0.32f), removeCollider: true);
-            CreateBox("FactoryRoof", new Vector3(7f, 5.2f, -11f),
-                new Vector3(24f, 0.3f, 4f), new Color(0.3f, 0.3f, 0.36f), removeCollider: true);
-            for (int i = 0; i < 5; i++)
-                CreateBox("RoofBeam" + i, new Vector3(-2f + i * 4.5f, 4.95f, -11f),
-                    new Vector3(0.25f, 0.25f, 3.6f), new Color(0.5f, 0.45f, 0.3f), removeCollider: true);
+                new Vector3(0.4f, 5f, 3.5f), wall, removeCollider: true);
+            // Skirting band along the back wall base.
+            CreateBox("FactorySkirt", new Vector3(7f, 0.35f, -12.28f),
+                new Vector3(24f, 0.7f, 0.06f), wallDark, removeCollider: true);
+
+            // Window strips on the back wall (emissive-look panes with
+            // mullions), below the sign board.
+            for (int i = 0; i < 8; i++)
+            {
+                float x = -3f + i * 2.85f;
+                CreatePrim("FactoryWindow", PrimitiveType.Cube,
+                    new Vector3(x, 2.85f, -12.27f), new Vector3(2.1f, 0.95f, 0.06f),
+                    window, emissive: true, castShadow: false);
+                CreateBox("WindowMullion", new Vector3(x, 2.85f, -12.23f),
+                    new Vector3(0.08f, 0.95f, 0.05f), wallDark, removeCollider: true);
+                CreateBox("WindowSill", new Vector3(x, 2.32f, -12.24f),
+                    new Vector3(2.2f, 0.09f, 0.08f), trim, removeCollider: true);
+            }
+            // Side wall windows.
+            foreach (float sx in new[] { -4.27f, 18.27f })
+                CreatePrim("FactorySideWindow", PrimitiveType.Cube,
+                    new Vector3(sx, 2.85f, -11f), new Vector3(0.06f, 0.95f, 2.2f),
+                    window, emissive: true, castShadow: false);
+
+            // Roof with overhang + fascia trim + beams.
+            CreateBox("FactoryRoof", new Vector3(7f, 5.25f, -10.9f),
+                new Vector3(25f, 0.3f, 4.6f), new Color(0.36f, 0.3f, 0.28f),
+                removeCollider: true);
+            CreateBox("RoofFascia", new Vector3(7f, 5.02f, -8.66f),
+                new Vector3(25f, 0.42f, 0.12f), trim, removeCollider: true);
+            for (int i = 0; i < 6; i++)
+                CreateBox("RoofBeam" + i, new Vector3(-3.5f + i * 4.2f, 4.92f, -10.9f),
+                    new Vector3(0.25f, 0.25f, 4f), new Color(0.4f, 0.36f, 0.3f),
+                    removeCollider: true);
+
+            // Front pillars + header beam: the open entrance facing
+            // spawn. Pillars sit between machines (x -3.5..17.5) so
+            // they never visually block a machine front.
+            foreach (float x in new[] { -4.2f, 2.5f, 8.5f, 14.5f, 18.2f })
+            {
+                CreateBox("FactoryPillar", new Vector3(x, 2.45f, -8.75f),
+                    new Vector3(0.45f, 4.9f, 0.45f), wallDark, removeCollider: true);
+                CreateBox("PillarCap", new Vector3(x, 4.72f, -8.75f),
+                    new Vector3(0.65f, 0.22f, 0.65f), trim, removeCollider: true);
+                CreateBox("PillarBase", new Vector3(x, 0.25f, -8.75f),
+                    new Vector3(0.65f, 0.5f, 0.65f), wallDark, removeCollider: true);
+            }
+            CreateBox("FactoryHeader", new Vector3(7f, 4.55f, -8.75f),
+                new Vector3(23.4f, 0.5f, 0.35f), wallDark, removeCollider: true);
+
+            // Chimney behind the right end of the building + smoke.
+            CreateCyl("Chimney", new Vector3(17.6f, 3.6f, -13.6f),
+                0.55f, 7.2f, new Color(0.62f, 0.3f, 0.24f));
+            CreateCyl("ChimneyBand", new Vector3(17.6f, 6.4f, -13.6f),
+                0.6f, 0.35f, new Color(0.85f, 0.82f, 0.78f));
+            CreateCyl("ChimneyCap", new Vector3(17.6f, 7.3f, -13.6f),
+                0.68f, 0.25f, new Color(0.25f, 0.25f, 0.28f));
+            BuildChimneySmoke(new Vector3(17.6f, 7.55f, -13.6f));
+
             // Sign board + 3D text on the back wall, facing the player.
             CreateBox("FactorySignBoard", new Vector3(7f, 4.1f, -12.25f),
                 new Vector3(15f, 1.7f, 0.12f), new Color(0.08f, 0.1f, 0.13f), removeCollider: true);
+            CreateBox("SignTrimTop", new Vector3(7f, 5.0f, -12.24f),
+                new Vector3(15.2f, 0.12f, 0.1f), trim, removeCollider: true);
+            CreateBox("SignTrimBottom", new Vector3(7f, 3.2f, -12.24f),
+                new Vector3(15.2f, 0.12f, 0.1f), trim, removeCollider: true);
             AddSign("FactorySign", "BILLION CANS FACTORY",
                 new Vector3(7f, 4.1f, -12.15f), 96, Color.yellow);
-            // Kiosk sign.
-            AddSign("KioskSign", "SELL", new Vector3(6f, 3f, -4f), 72, Color.green);
+            // Kiosk sign (board + booth are in BuildKiosk).
+            AddSign("KioskSign", "SELL", new Vector3(6f, 3.05f, -4f), 72, Color.green);
+        }
+
+        /// <summary>Looping grey smoke from the chimney (particles only,
+        /// DefaultMaterial.Particles; hidden if no particle shader).</summary>
+        private static void BuildChimneySmoke(Vector3 position)
+        {
+            var go = new GameObject("ChimneySmoke");
+            go.transform.position = position;
+            var particles = go.AddComponent<ParticleSystem>();
+
+            var main = particles.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.duration = 4f;
+            main.startLifetime = 3.6f;
+            main.startSpeed = 0.55f;
+            main.startSize = 0.55f;
+            main.maxParticles = 42;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = particles.emission;
+            emission.rateOverTime = 7f;
+
+            var shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.32f;
+
+            // Rise and drift sideways as the puff ages; grow + fade.
+            var velocity = particles.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.y = new ParticleSystem.MinMaxCurve(1.15f);
+            velocity.x = new ParticleSystem.MinMaxCurve(0.35f);
+
+            var size = particles.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f,
+                AnimationCurve.Linear(0f, 0.55f, 1f, 2.6f));
+
+            var colour = particles.colorOverLifetime;
+            colour.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.82f, 0.82f, 0.84f), 0f),
+                    new GradientColorKey(new Color(0.9f, 0.9f, 0.92f), 1f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.38f, 0.18f),
+                    new GradientAlphaKey(0f, 1f),
+                });
+            colour.color = new ParticleSystem.MinMaxGradient(gradient);
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null)
+            {
+                var mat = DefaultMaterial.Particles(
+                    new Color(0.85f, 0.85f, 0.87f, 0.4f));
+                if (mat != null)
+                {
+                    renderer.material = mat;
+                    renderer.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                else
+                {
+                    renderer.enabled = false;
+                }
+            }
         }
 
         /// <summary>3D sign text (legacy TextMesh, built-in font, no assets).</summary>
@@ -256,91 +452,307 @@ namespace BillionCansFactory.World
         private void BuildRoad()
         {
             // Dark strips: spawn -> factory, with branches to pile/kiosk.
+            var asphalt = new Color(0.24f, 0.24f, 0.27f);
+            var line = new Color(0.92f, 0.9f, 0.82f);
             CreateBox("RoadMain", new Vector3(0f, 0.02f, -1f),
-                new Vector3(3f, 0.04f, 14f), new Color(0.25f, 0.25f, 0.28f), removeCollider: true);
+                new Vector3(3f, 0.04f, 14f), asphalt, removeCollider: true);
             CreateBox("RoadPile", new Vector3(-3f, 0.02f, -6f),
-                new Vector3(6f, 0.04f, 2.5f), new Color(0.25f, 0.25f, 0.28f), removeCollider: true);
+                new Vector3(6f, 0.04f, 2.5f), asphalt, removeCollider: true);
             CreateBox("RoadKiosk", new Vector3(3f, 0.02f, -4f),
-                new Vector3(6f, 0.04f, 2.5f), new Color(0.25f, 0.25f, 0.28f), removeCollider: true);
+                new Vector3(6f, 0.04f, 2.5f), asphalt, removeCollider: true);
+            // Edge lines on the main road + centre dashes.
+            foreach (float sx in new[] { -1.38f, 1.38f })
+                CreateBox("RoadEdge", new Vector3(sx, 0.045f, -1f),
+                    new Vector3(0.12f, 0.02f, 14f), line, removeCollider: true);
+            for (int i = 0; i < 7; i++)
+                CreateBox("RoadDash", new Vector3(0f, 0.045f, 5.2f - i * 2f),
+                    new Vector3(0.14f, 0.02f, 0.9f),
+                    new Color(0.95f, 0.8f, 0.25f), removeCollider: true);
+            // Concrete apron in front of the factory line.
+            CreateBox("FactoryApron", new Vector3(7f, 0.015f, -9.6f),
+                new Vector3(24f, 0.03f, 3.4f), new Color(0.58f, 0.58f, 0.56f),
+                removeCollider: true);
         }
 
         private void BuildScenery()
         {
-            // Hills on the horizon (natural boundary).
-            CreateHill(new Vector3(-18f, 0f, -14f), new Vector3(12f, 3f, 8f));
-            CreateHill(new Vector3(18f, 0f, -16f), new Vector3(12f, 3.5f, 8f));
-            CreateHill(new Vector3(-16f, 0f, 14f), new Vector3(12f, 2.5f, 8f));
-            CreateHill(new Vector3(16f, 0f, 15f), new Vector3(12f, 3f, 8f));
-            // Trees.
-            CreateTree(new Vector3(-12f, 0f, 2f));
-            CreateTree(new Vector3(12f, 0f, 0f));
-            CreateTree(new Vector3(-14f, 0f, -2f));
-            CreateTree(new Vector3(14f, 0f, 10f));
-            CreateTree(new Vector3(-10f, 0f, 12f));
-            // Lamp posts along the main road.
+            // Hills on the horizon (natural boundary), two-tone.
+            CreateHill(new Vector3(-18f, 0f, -14f), new Vector3(12f, 3f, 8f),
+                new Color(0.3f, 0.48f, 0.27f));
+            CreateHill(new Vector3(18f, 0f, -16f), new Vector3(12f, 3.5f, 8f),
+                new Color(0.26f, 0.44f, 0.25f));
+            CreateHill(new Vector3(-16f, 0f, 14f), new Vector3(12f, 2.5f, 8f),
+                new Color(0.33f, 0.5f, 0.28f));
+            CreateHill(new Vector3(16f, 0f, 15f), new Vector3(12f, 3f, 8f),
+                new Color(0.28f, 0.46f, 0.26f));
+            CreateHill(new Vector3(0f, 0f, -22f), new Vector3(20f, 4.5f, 9f),
+                new Color(0.34f, 0.52f, 0.32f));
+
+            // Round trees + pines, varied sizes/greens.
+            CreateTree(new Vector3(-12f, 0f, 2f), 1.1f, 0);
+            CreateTree(new Vector3(12f, 0f, 0f), 0.95f, 1);
+            CreateTree(new Vector3(-14f, 0f, -2f), 1.25f, 2);
+            CreateTree(new Vector3(14f, 0f, 10f), 1.05f, 1);
+            CreateTree(new Vector3(-10f, 0f, 12f), 0.9f, 0);
+            CreateTree(new Vector3(-13.5f, 0f, 8f), 1.15f, 2);
+            CreateTree(new Vector3(3f, 0f, 11.5f), 1f, 0);
+            CreatePine(new Vector3(-15f, 0f, -6f), 1.2f);
+            CreatePine(new Vector3(15.5f, 0f, -5f), 1.05f);
+            CreatePine(new Vector3(-8f, 0f, 12.5f), 1.1f);
+            CreatePine(new Vector3(13f, 0f, 12f), 1.3f);
+            CreatePine(new Vector3(-15.5f, 0f, 5f), 0.95f);
+
+            // Lamp posts along the main road + by the kiosk/pile.
             CreateLamp(new Vector3(-2.2f, 0f, -2f));
             CreateLamp(new Vector3(2.2f, 0f, 2f));
             CreateLamp(new Vector3(-2.2f, 0f, -6f));
-            // Barrels near the factory + a crate near the kiosk.
+            CreateLamp(new Vector3(4.2f, 0f, -1.5f));
+            CreateLamp(new Vector3(-3.4f, 0f, -3.2f));
+
+            // Barrels + crate stacks near the factory ends.
             CreateBarrel(new Vector3(18f, 0.5f, -8f));
             CreateBarrel(new Vector3(18.6f, 0.5f, -7f));
             CreateBarrel(new Vector3(17.4f, 0.5f, -7.2f));
             CreateBox("CrateC", new Vector3(8.5f, 0.5f, -2f),
                 new Vector3(1f, 1f, 1f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBox("FactoryCrate1", new Vector3(-3.6f, 0.45f, -7.6f),
+                new Vector3(0.9f, 0.9f, 0.9f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBox("FactoryCrate2", new Vector3(-3.55f, 1.3f, -7.65f),
+                new Vector3(0.7f, 0.7f, 0.7f), new Color(0.55f, 0.4f, 0.22f));
+            CreateBox("Pallet", new Vector3(15.8f, 0.09f, -7.4f),
+                new Vector3(1.6f, 0.18f, 1.4f), new Color(0.62f, 0.48f, 0.3f),
+                removeCollider: true);
+            CreateBox("PalletCrate", new Vector3(15.8f, 0.68f, -7.4f),
+                new Vector3(1.1f, 1f, 1.1f), new Color(0.5f, 0.55f, 0.45f));
+
             // Ground patches for variation.
             CreateBox("PatchA", new Vector3(-8f, 0.01f, 8f),
-                new Vector3(6f, 0.02f, 5f), new Color(0.45f, 0.55f, 0.3f), removeCollider: true);
+                new Vector3(6f, 0.02f, 5f), new Color(0.45f, 0.58f, 0.3f), removeCollider: true);
             CreateBox("PatchB", new Vector3(10f, 0.01f, 10f),
-                new Vector3(7f, 0.02f, 5f), new Color(0.5f, 0.42f, 0.3f), removeCollider: true);
+                new Vector3(7f, 0.02f, 5f), new Color(0.48f, 0.6f, 0.32f), removeCollider: true);
+            CreateBox("PatchC", new Vector3(-11f, 0.01f, -5f),
+                new Vector3(5f, 0.02f, 4f), new Color(0.47f, 0.57f, 0.31f), removeCollider: true);
+            CreateBox("PatchD", new Vector3(12f, 0.01f, 4f),
+                new Vector3(4.5f, 0.02f, 5f), new Color(0.44f, 0.56f, 0.3f), removeCollider: true);
+
+            BuildPerimeterFence();
+            ScatterRocksAndGrass();
+            BuildClouds();
         }
 
-        private static void CreateHill(Vector3 position, Vector3 scale)
+        /// <summary>Wooden post-and-rail fence around the yard (south +
+        /// sides; the factory closes the north). Visual only.</summary>
+        private static void BuildPerimeterFence()
+        {
+            var post = new Color(0.42f, 0.3f, 0.17f);
+            var rail = new Color(0.52f, 0.38f, 0.22f);
+            // South run z = 13, x -15..15.
+            for (float x = -15f; x <= 15.01f; x += 2.5f)
+                CreateBox("FencePost", new Vector3(x, 0.55f, 13f),
+                    new Vector3(0.16f, 1.1f, 0.16f), post, removeCollider: true);
+            foreach (float y in new[] { 0.45f, 0.9f })
+                CreateBox("FenceRail", new Vector3(0f, y, 13f),
+                    new Vector3(30.2f, 0.1f, 0.07f), rail, removeCollider: true);
+            // Side runs x = ±15, z -6..13.
+            foreach (float sx in new[] { -15f, 15f })
+            {
+                for (float z = -6f; z <= 13.01f; z += 2.375f)
+                    CreateBox("FencePost", new Vector3(sx, 0.55f, z),
+                        new Vector3(0.16f, 1.1f, 0.16f), post, removeCollider: true);
+                foreach (float y in new[] { 0.45f, 0.9f })
+                    CreateBox("FenceRail", new Vector3(sx, y, 3.5f),
+                        new Vector3(0.07f, 0.1f, 19.2f), rail, removeCollider: true);
+            }
+        }
+
+        /// <summary>Deterministic rocks + grass tufts, kept off roads,
+        /// piles, kiosk and the factory apron.</summary>
+        private static void ScatterRocksAndGrass()
+        {
+            var rng = new System.Random(424242);
+            var rockGreys = new[]
+            {
+                new Color(0.5f, 0.5f, 0.52f),
+                new Color(0.42f, 0.42f, 0.45f),
+                new Color(0.58f, 0.56f, 0.52f),
+            };
+            var grassGreens = new[]
+            {
+                new Color(0.3f, 0.58f, 0.25f),
+                new Color(0.36f, 0.64f, 0.28f),
+                new Color(0.26f, 0.52f, 0.24f),
+            };
+
+            bool ClearOfGameplay(float x, float z)
+            {
+                if (z < -7.6f) return false;                       // factory
+                if (Mathf.Abs(x) < 2.3f && z < 7.5f) return false; // main road
+                if (z > -7.6f && z < -4.4f && x < 0.5f) return false; // pile road
+                if (z > -5.6f && z < -2.4f && x > 0.5f) return false; // kiosk road
+                if ((x + 6f) * (x + 6f) + (z + 6f) * (z + 6f) < 30f) return false; // pile
+                if ((x - 10f) * (x - 10f) + (z - 8f) * (z - 8f) < 30f) return false; // south pile
+                if ((x - 6f) * (x - 6f) + (z + 4f) * (z + 4f) < 7f) return false; // kiosk
+                return true;
+            }
+
+            int placed = 0;
+            for (int i = 0; i < 300 && placed < 34; i++)
+            {
+                float x = -14.5f + (float)rng.NextDouble() * 29f;
+                float z = -7f + (float)rng.NextDouble() * 19.5f;
+                if (!ClearOfGameplay(x, z)) continue;
+                float s = 0.8f + (float)rng.NextDouble() * 0.7f;
+                CreatePrim("GrassTuft", PrimitiveType.Capsule,
+                    new Vector3(x, 0.22f * s, z),
+                    new Vector3(0.22f * s, 0.42f * s, 0.22f * s),
+                    grassGreens[rng.Next(grassGreens.Length)],
+                    new Vector3((float)(rng.NextDouble() * 24.0 - 12.0), 0f,
+                        (float)(rng.NextDouble() * 24.0 - 12.0)),
+                    castShadow: false);
+                placed++;
+            }
+
+            placed = 0;
+            for (int i = 0; i < 200 && placed < 12; i++)
+            {
+                float x = -14.5f + (float)rng.NextDouble() * 29f;
+                float z = -7f + (float)rng.NextDouble() * 19.5f;
+                if (!ClearOfGameplay(x, z)) continue;
+                float s = 0.35f + (float)rng.NextDouble() * 0.65f;
+                CreatePrim("Rock", PrimitiveType.Sphere,
+                    new Vector3(x, s * 0.32f, z),
+                    new Vector3(s, s * 0.65f, s * 0.85f),
+                    rockGreys[rng.Next(rockGreys.Length)],
+                    new Vector3(0f, (float)(rng.NextDouble() * 360.0), 0f));
+                placed++;
+            }
+        }
+
+        /// <summary>Slow-drifting flattened-sphere cloud clusters.</summary>
+        private static void BuildClouds()
+        {
+            var rng = new System.Random(13579);
+            var cloudWhite = new Color(0.97f, 0.98f, 1f);
+            for (int i = 0; i < 6; i++)
+            {
+                var cloudGO = new GameObject("Cloud");
+                cloudGO.transform.position = new Vector3(
+                    -26f + (float)rng.NextDouble() * 52f,
+                    17f + (float)rng.NextDouble() * 7f,
+                    -26f + (float)rng.NextDouble() * 34f);
+                int puffs = 3 + rng.Next(2);
+                for (int j = 0; j < puffs; j++)
+                {
+                    float s = 2.2f + (float)rng.NextDouble() * 2.4f;
+                    CreatePrim("CloudPuff", PrimitiveType.Sphere,
+                        new Vector3((j - puffs * 0.5f) * 1.7f,
+                            (float)(rng.NextDouble() * 0.7 - 0.35), 0f),
+                        new Vector3(s, s * 0.42f, s * 0.7f), cloudWhite,
+                        parent: cloudGO.transform, castShadow: false);
+                }
+                var drift = cloudGO.AddComponent<AmbientAnimator>();
+                drift.Scroll(0.35f + (float)rng.NextDouble() * 0.3f, -34f, 34f);
+            }
+        }
+
+        private static void CreateHill(Vector3 position, Vector3 scale, Color color)
         {
             var hill = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             hill.name = "Hill";
             hill.transform.position = position;
             hill.transform.localScale = scale;
-            SetColor(hill, new Color(0.28f, 0.45f, 0.25f));
+            SetColor(hill, color);
             var c = hill.GetComponent<Collider>();
             if (c != null) Destroy(c);
+            var renderer = hill.GetComponent<MeshRenderer>();
+            if (renderer != null)
+                renderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        private static void CreateTree(Vector3 position)
+        private static readonly Color[] LeafGreens =
         {
-            var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            trunk.name = "TreeTrunk";
-            trunk.transform.position = position + new Vector3(0f, 1f, 0f);
-            trunk.transform.localScale = new Vector3(0.5f, 2f, 0.5f);
-            SetColor(trunk, new Color(0.4f, 0.28f, 0.15f));
-            var canopy = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            canopy.name = "TreeCanopy";
-            canopy.transform.position = position + new Vector3(0f, 2.8f, 0f);
-            canopy.transform.localScale = new Vector3(2.4f, 2.4f, 2.4f);
-            SetColor(canopy, new Color(0.2f, 0.5f, 0.2f));
-            var c = canopy.GetComponent<Collider>();
-            if (c != null) Destroy(c);
+            new Color(0.2f, 0.52f, 0.22f),
+            new Color(0.26f, 0.58f, 0.24f),
+            new Color(0.16f, 0.46f, 0.26f),
+        };
+
+        private static void CreateTree(Vector3 position, float scale, int variant)
+        {
+            var trunkColor = new Color(0.42f, 0.29f, 0.16f);
+            var trunk = CreateCyl("TreeTrunk", position + new Vector3(0f, 0.9f * scale, 0f),
+                0.22f * scale, 1.8f * scale, trunkColor);
+            var trunkSolid = trunk.AddComponent<CapsuleCollider>();
+            trunkSolid.radius = 0.22f * scale;
+            trunkSolid.height = 1.8f * scale;
+            // Clustered canopy: one big sphere + two offset smaller.
+            Color leaf = LeafGreens[variant % LeafGreens.Length];
+            Color leafLight = LeafGreens[(variant + 1) % LeafGreens.Length];
+            CreatePrim("TreeCanopy", PrimitiveType.Sphere,
+                position + new Vector3(0f, 2.7f * scale, 0f),
+                new Vector3(2.5f, 2.3f, 2.5f) * scale, leaf);
+            CreatePrim("TreeCanopy", PrimitiveType.Sphere,
+                position + new Vector3(0.85f * scale, 2.15f * scale, 0.3f * scale),
+                new Vector3(1.6f, 1.5f, 1.6f) * scale, leafLight);
+            CreatePrim("TreeCanopy", PrimitiveType.Sphere,
+                position + new Vector3(-0.8f * scale, 2.3f * scale, -0.35f * scale),
+                new Vector3(1.45f, 1.4f, 1.45f) * scale, leaf);
+        }
+
+        private static void CreatePine(Vector3 position, float scale)
+        {
+            var trunkColor = new Color(0.38f, 0.26f, 0.15f);
+            var pine = new Color(0.14f, 0.42f, 0.24f);
+            var pineLight = new Color(0.18f, 0.48f, 0.27f);
+            var pineTrunk = CreateCyl("PineTrunk", position + new Vector3(0f, 0.6f * scale, 0f),
+                0.16f * scale, 1.2f * scale, trunkColor);
+            var pineSolid = pineTrunk.AddComponent<CapsuleCollider>();
+            pineSolid.radius = 0.16f * scale;
+            pineSolid.height = 1.2f * scale;
+            // Layered squashed spheres read as pine tiers (no cone
+            // primitive exists).
+            CreatePrim("PineTier", PrimitiveType.Sphere,
+                position + new Vector3(0f, 1.7f * scale, 0f),
+                new Vector3(2.1f, 1.15f, 2.1f) * scale, pine);
+            CreatePrim("PineTier", PrimitiveType.Sphere,
+                position + new Vector3(0f, 2.6f * scale, 0f),
+                new Vector3(1.55f, 1.05f, 1.55f) * scale, pineLight);
+            CreatePrim("PineTier", PrimitiveType.Sphere,
+                position + new Vector3(0f, 3.45f * scale, 0f),
+                new Vector3(1f, 0.95f, 1f) * scale, pine);
         }
 
         private static void CreateLamp(Vector3 position)
         {
-            CreateBox("LampPole", position + new Vector3(0f, 1.5f, 0f),
-                new Vector3(0.15f, 3f, 0.15f), new Color(0.2f, 0.2f, 0.22f), removeCollider: true);
-            var glow = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            glow.name = "LampGlow";
-            glow.transform.position = position + new Vector3(0f, 3.1f, 0f);
-            glow.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
-            SetColor(glow, new Color(1f, 0.85f, 0.4f));
-            var c = glow.GetComponent<Collider>();
-            if (c != null) Destroy(c);
+            var poleColor = new Color(0.18f, 0.19f, 0.22f);
+            CreateCyl("LampBase", position + new Vector3(0f, 0.18f, 0f),
+                0.22f, 0.36f, poleColor);
+            CreateCyl("LampPole", position + new Vector3(0f, 1.65f, 0f),
+                0.07f, 3.3f, poleColor);
+            // Cap + warm emissive globe (no real point light: the
+            // medium quality level allows one pixel light).
+            CreatePrim("LampCap", PrimitiveType.Sphere,
+                position + new Vector3(0f, 3.52f, 0f),
+                new Vector3(0.72f, 0.34f, 0.72f), poleColor);
+            CreatePrim("LampGlow", PrimitiveType.Sphere,
+                position + new Vector3(0f, 3.28f, 0f),
+                new Vector3(0.46f, 0.46f, 0.46f),
+                new Color(1f, 0.82f, 0.42f), emissive: true, castShadow: false);
         }
 
         private static void CreateBarrel(Vector3 position)
         {
-            var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            barrel.name = "Barrel";
-            barrel.transform.position = position;
-            barrel.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
-            SetColor(barrel, new Color(0.7f, 0.4f, 0.15f));
+            var barrelColor = new Color(0.72f, 0.42f, 0.16f);
+            var bandColor = new Color(0.3f, 0.3f, 0.33f);
+            var barrel = CreateCyl("Barrel", position, 0.4f, 1f, barrelColor);
+            // Barrels were solid before the visual batch; keep them so.
+            var solid = barrel.AddComponent<CapsuleCollider>();
+            solid.radius = 0.4f;
+            solid.height = 1f;
+            CreateCyl("BarrelBand", position + new Vector3(0f, 0.3f, 0f),
+                0.42f, 0.09f, bandColor);
+            CreateCyl("BarrelBand", position + new Vector3(0f, -0.3f, 0f),
+                0.42f, 0.09f, bandColor);
         }
 
         private void BuildFactory()
@@ -379,6 +791,22 @@ namespace BillionCansFactory.World
             _factoryGraph.Link(conv2, crusher);
             _factoryGraph.Link(crusher, conv3);
             _factoryGraph.Link(conv3, packer);
+
+            // Overhead pipes joining neighbouring machines.
+            float[] lineX = { -2f, 1f, 4f, 7f, 10f, 13f, 16f };
+            var pipeColor = new Color(0.62f, 0.64f, 0.68f);
+            for (int i = 0; i < lineX.Length - 1; i++)
+            {
+                float midX = (lineX[i] + lineX[i + 1]) * 0.5f;
+                CreateCyl("LinePipe", new Vector3(midX, 2.05f, -10.45f),
+                    0.09f, 3f, pipeColor, new Vector3(0f, 0f, 90f));
+                CreatePrim("PipeJoint", PrimitiveType.Sphere,
+                    new Vector3(lineX[i] + 0.9f, 2.05f, -10.45f),
+                    new Vector3(0.26f, 0.26f, 0.26f), pipeColor);
+            }
+            CreatePrim("PipeJoint", PrimitiveType.Sphere,
+                new Vector3(16.9f, 2.05f, -10.45f),
+                new Vector3(0.26f, 0.26f, 0.26f), pipeColor);
         }
 
         private T CreateMachine<T>(string id, string displayName, Vector3 position,
@@ -398,11 +826,19 @@ namespace BillionCansFactory.World
             // and break interaction (same fix as the kiosk visuals).
             CreateBox(displayName + "Body", position + new Vector3(0f, size.y / 2f, 0f),
                 size, color, removeCollider: true);
+            DressMachine(go, displayName, position, size, color);
 
-            // Status light on top: green working, yellow idle, red blocked.
+            // Status light on a short pole at the front-right corner:
+            // green working, yellow idle, red blocked. (Was centred on
+            // the roof; the dressed tops — hopper, press — live there.)
+            var lightPos = position + new Vector3(
+                size.x * 0.38f, size.y + 0.42f, size.z * 0.32f);
+            CreateCyl(displayName + "LightPole",
+                position + new Vector3(size.x * 0.38f, size.y + 0.12f, size.z * 0.32f),
+                0.035f, 0.45f, new Color(0.2f, 0.2f, 0.22f));
             var lightGO = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             lightGO.name = displayName + "Light";
-            lightGO.transform.position = position + new Vector3(0f, size.y + 0.25f, 0f);
+            lightGO.transform.position = lightPos;
             lightGO.transform.localScale = new Vector3(0.35f, 0.35f, 0.35f);
             var lightCollider = lightGO.GetComponent<Collider>();
             if (lightCollider != null) Destroy(lightCollider);
@@ -415,6 +851,153 @@ namespace BillionCansFactory.World
 
             _factoryMachines.Add(machine);
             return machine;
+        }
+
+        /// <summary>
+        /// Visual dressing per machine type (all collider-free, all
+        /// DefaultMaterial). Animated parts are parented to the
+        /// machine GO and driven by AmbientAnimator; static parts are
+        /// placed in world space. Layout/interaction unchanged.
+        /// </summary>
+        private static void DressMachine(GameObject go, string displayName,
+            Vector3 position, Vector3 size, Color color)
+        {
+            var concrete = new Color(0.55f, 0.55f, 0.53f);
+            var steel = new Color(0.62f, 0.64f, 0.68f);
+            var darkSteel = new Color(0.32f, 0.34f, 0.38f);
+            Color darker = color * 0.72f;
+            Color lighter = Color.Lerp(color, Color.white, 0.3f);
+
+            // Base plinth + front panel stripe + corner feet.
+            CreateBox(displayName + "Plinth", position + new Vector3(0f, 0.09f, 0f),
+                new Vector3(size.x + 0.45f, 0.18f, size.z + 0.45f), concrete,
+                removeCollider: true);
+            if (displayName != "Conveyor")
+            {
+                CreateBox(displayName + "FrontPanel",
+                    position + new Vector3(0f, size.y * 0.55f, size.z * 0.5f + 0.03f),
+                    new Vector3(size.x * 0.72f, size.y * 0.5f, 0.06f), darker,
+                    removeCollider: true);
+                CreateBox(displayName + "TopTrim",
+                    position + new Vector3(0f, size.y + 0.05f, 0f),
+                    new Vector3(size.x + 0.14f, 0.1f, size.z + 0.14f), darkSteel,
+                    removeCollider: true);
+            }
+
+            switch (displayName)
+            {
+                case "Sorter":
+                {
+                    // Funnel hopper (stacked cylinders) + spinning disc.
+                    CreateCyl("SorterHopperRim", position + new Vector3(0f, 2.32f, 0f),
+                        0.88f, 0.34f, lighter);
+                    CreateCyl("SorterHopperMid", position + new Vector3(0f, 2.02f, 0f),
+                        0.62f, 0.34f, color);
+                    CreateCyl("SorterHopperNeck", position + new Vector3(0f, 1.78f, 0f),
+                        0.38f, 0.3f, darker);
+                    var disc = CreateCyl("SorterDisc", new Vector3(0f, 2.42f, 0f),
+                        0.66f, 0.09f, steel, parent: go.transform);
+                    // Marker dot so the spin reads.
+                    CreatePrim("SorterDiscMark", PrimitiveType.Sphere,
+                        new Vector3(0.45f, 0.07f, 0f), new Vector3(0.16f, 0.1f, 0.16f),
+                        new Color(0.8f, 0.2f, 0.15f), parent: disc.transform);
+                    disc.AddComponent<AmbientAnimator>().Spin(Vector3.up, 70f);
+                    break;
+                }
+                case "Washer":
+                {
+                    // Front drum (axis toward player) that rotates,
+                    // porthole ring + water-blue disc + top tank.
+                    CreateCyl("WasherTank", position + new Vector3(-0.55f, 1.95f, -0.3f),
+                        0.42f, 0.62f, lighter);
+                    var drum = CreateCyl("WasherDrum", new Vector3(0.25f, 0.88f, 0.84f),
+                        0.58f, 0.2f, steel, new Vector3(90f, 0f, 0f), go.transform);
+                    CreateCyl("WasherDrumGlass", new Vector3(0f, 0.12f, 0f),
+                        0.44f, 0.06f, new Color(0.35f, 0.65f, 0.9f),
+                        parent: drum.transform);
+                    CreatePrim("WasherDrumMark", PrimitiveType.Sphere,
+                        new Vector3(0.34f, 0.16f, 0f), new Vector3(0.18f, 0.12f, 0.18f),
+                        Color.white, parent: drum.transform);
+                    drum.AddComponent<AmbientAnimator>().Spin(Vector3.up, 55f);
+                    break;
+                }
+                case "Crusher":
+                {
+                    // Guide pillars + press block bobbing over the body.
+                    foreach (float sx in new[] { -0.85f, 0.85f })
+                        CreateCyl("CrusherGuide",
+                            position + new Vector3(sx, 2.15f, 0f),
+                            0.09f, 1.15f, steel);
+                    CreateBox("CrusherBridge", position + new Vector3(0f, 2.78f, 0f),
+                        new Vector3(2f, 0.28f, 1.1f), darker, removeCollider: true);
+                    var press = CreatePrim("CrusherPress", PrimitiveType.Cube,
+                        new Vector3(0f, 2.28f, 0f), new Vector3(1.5f, 0.42f, 1.25f),
+                        darkSteel, parent: go.transform);
+                    CreatePrim("CrusherPressFace", PrimitiveType.Cube,
+                        new Vector3(0f, -0.26f, 0f), new Vector3(1.3f, 0.12f, 1.05f),
+                        new Color(0.85f, 0.55f, 0.15f), parent: press.transform);
+                    press.AddComponent<AmbientAnimator>().Bobbing(0.17f, 3.4f);
+                    break;
+                }
+                case "Packer":
+                {
+                    // Rotating arm over a stack of packed boxes.
+                    CreateCyl("PackerPost", position + new Vector3(-0.7f, 2.05f, -0.4f),
+                        0.11f, 0.85f, steel);
+                    var arm = new GameObject("PackerArm");
+                    arm.transform.SetParent(go.transform, false);
+                    arm.transform.localPosition = new Vector3(-0.7f, 2.5f, -0.4f);
+                    CreatePrim("PackerArmBar", PrimitiveType.Cube,
+                        new Vector3(0.55f, 0f, 0f), new Vector3(1.35f, 0.14f, 0.22f),
+                        lighter, parent: arm.transform);
+                    CreatePrim("PackerGrip", PrimitiveType.Cube,
+                        new Vector3(1.15f, -0.22f, 0f), new Vector3(0.34f, 0.3f, 0.34f),
+                        darkSteel, parent: arm.transform);
+                    arm.AddComponent<AmbientAnimator>().Spin(Vector3.up, 38f);
+                    // Packed-box stack at the front corner.
+                    var packColor = new Color(0.72f, 0.6f, 0.4f);
+                    CreateBox("PackedBox1", position + new Vector3(0.75f, 0.3f, 1.15f),
+                        new Vector3(0.62f, 0.6f, 0.62f), packColor, removeCollider: true);
+                    CreateBox("PackedBox2", position + new Vector3(0.78f, 0.88f, 1.12f),
+                        new Vector3(0.55f, 0.55f, 0.55f), packColor * 0.92f,
+                        removeCollider: true);
+                    break;
+                }
+                case "Conveyor":
+                {
+                    // Legs, side rails, dark belt + scrolling stripes.
+                    foreach (float sx in new[] { -0.95f, 0.95f })
+                        foreach (float sz in new[] { -0.45f, 0.45f })
+                            CreateBox("ConveyorLeg",
+                                position + new Vector3(sx, 0.22f, sz),
+                                new Vector3(0.12f, 0.44f, 0.12f), darkSteel,
+                                removeCollider: true);
+                    foreach (float sz in new[] { -0.58f, 0.58f })
+                        CreateBox("ConveyorRail",
+                            position + new Vector3(0f, 0.68f, sz),
+                            new Vector3(2.3f, 0.16f, 0.07f), steel,
+                            removeCollider: true);
+                    CreateBox("ConveyorBelt", position + new Vector3(0f, 0.53f, 0f),
+                        new Vector3(2.24f, 0.07f, 1.05f),
+                        new Color(0.16f, 0.16f, 0.18f), removeCollider: true);
+                    var stripeColor = new Color(0.9f, 0.75f, 0.2f);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var stripe = CreatePrim("BeltStripe", PrimitiveType.Cube,
+                            new Vector3(-1f + i * 0.5f, 0.585f, 0f),
+                            new Vector3(0.16f, 0.03f, 0.95f), stripeColor,
+                            parent: go.transform, castShadow: false);
+                        stripe.AddComponent<AmbientAnimator>()
+                            .Scroll(0.85f, -1.12f, 1.12f);
+                    }
+                    // End rollers.
+                    foreach (float sx in new[] { -1.08f, 1.08f })
+                        CreateCyl("ConveyorRoller",
+                            position + new Vector3(sx, 0.5f, 0f),
+                            0.14f, 1.05f, steel, new Vector3(90f, 0f, 0f));
+                    break;
+                }
+            }
         }
 
         // ---------- Player ----------
@@ -444,7 +1027,11 @@ namespace BillionCansFactory.World
             cameraGO.transform.SetParent(playerGO.transform, false);
             cameraGO.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             var camera = cameraGO.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.Skybox;
+            // No skybox asset ships in the generated scene; clear to
+            // the sky colour the fog blends into (see BuildLighting).
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = SkyColor;
+            camera.farClipPlane = 160f;
             // Sound needs a listener in the scene (Phase E).
             cameraGO.AddComponent<AudioListener>();
             // FirstPersonCamera finds the PlayerInputReader via GetComponentInParent.
@@ -513,6 +1100,7 @@ namespace BillionCansFactory.World
             pileCollider.radius = 4.5f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             spawner.SetWeights(new[] { 0.70f, 0.20f, 0.08f, 0.02f });
+            DressPile(pileGO, 44, 777001);
 
             var fenceGO = new GameObject("SouthYardFence");
             CreateBox("FenceLeft", new Vector3(7.5f, 0.75f, 4f), new Vector3(3f, 1.5f, 0.4f),
@@ -527,6 +1115,19 @@ namespace BillionCansFactory.World
             gateCollider.size = new Vector3(2f, 2f, 0.6f);
             CreateBox("GateSign", new Vector3(10f, 1.7f, 4f), new Vector3(2f, 0.5f, 0.2f),
                 new Color(0.85f, 0.7f, 0.2f), removeCollider: true).transform.SetParent(gateGO.transform, true);
+            // Gate posts + top beam (stay after unlock; the fence
+            // segments beside them are what ZoneGate hides).
+            var gateWood = new Color(0.42f, 0.3f, 0.17f);
+            foreach (float sx in new[] { -1.05f, 1.05f })
+            {
+                CreateCyl("GatePost", new Vector3(sx, 1.15f, 0f),
+                    0.11f, 2.3f, gateWood, parent: gateGO.transform);
+                CreatePrim("GatePostCap", PrimitiveType.Sphere,
+                    new Vector3(sx, 2.36f, 0f), new Vector3(0.3f, 0.22f, 0.3f),
+                    new Color(0.85f, 0.7f, 0.2f), parent: gateGO.transform);
+            }
+            CreatePrim("GateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
+                new Vector3(2.5f, 0.2f, 0.24f), gateWood, parent: gateGO.transform);
             _southGate = gateGO.AddComponent<ZoneGate>();
             var requirement = new UnlockService.ZoneRequirement
             {
@@ -761,6 +1362,50 @@ namespace BillionCansFactory.World
             return box;
         }
 
+        /// <summary>
+        /// One visual-upgrade primitive part. Always collider-free
+        /// (dressing must never swallow interaction raycasts or block
+        /// the player), always a DefaultMaterial (shared by colour, or
+        /// emissive-look for windows/glow). Parent + local transform
+        /// when parent is given (animated machine parts), world
+        /// transform otherwise.
+        /// </summary>
+        private static GameObject CreatePrim(string name, PrimitiveType type,
+            Vector3 position, Vector3 scale, Color color,
+            Vector3 eulerAngles = default, Transform parent = null,
+            bool emissive = false, bool castShadow = true)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localRotation = Quaternion.Euler(eulerAngles);
+            go.transform.localScale = scale;
+            var collider = go.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.material = emissive
+                    ? DefaultMaterial.Emissive(color)
+                    : DefaultMaterial.Shared(color);
+                if (!castShadow)
+                    renderer.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            return go;
+        }
+
+        private static GameObject CreateCyl(string name, Vector3 position,
+            float radius, float height, Color color,
+            Vector3 eulerAngles = default, Transform parent = null)
+        {
+            // Primitive cylinder: radius 0.5, height 2 in local units.
+            return CreatePrim(name, PrimitiveType.Cylinder, position,
+                new Vector3(radius * 2f, height * 0.5f, radius * 2f),
+                color, eulerAngles, parent);
+        }
+
         private static void SetColor(GameObject go, Color color)
         {
             var renderer = go.GetComponent<MeshRenderer>();
@@ -773,7 +1418,69 @@ namespace BillionCansFactory.World
             // #13) changed nothing, the ground went magenta too.
             // DefaultMaterial clones a Resources template whose
             // shader is guaranteed shipped (see DefaultMaterial.cs).
-            renderer.material = DefaultMaterial.Tinted(color);
+            // Shared() is the cached variant for static dressing;
+            // anything re-tinted at runtime swaps in its own Tinted()
+            // material first (MachineBase status lights do).
+            renderer.material = DefaultMaterial.Shared(color);
+        }
+
+        // Metallic can palette for pile dressing.
+        private static readonly Color[] CanColors =
+        {
+            new Color(0.78f, 0.8f, 0.84f),  // aluminium
+            new Color(0.75f, 0.25f, 0.2f),  // red print
+            new Color(0.2f, 0.45f, 0.8f),   // blue print
+            new Color(0.25f, 0.65f, 0.35f), // green print
+            new Color(0.9f, 0.65f, 0.15f),  // gold print
+            new Color(0.55f, 0.75f, 0.9f),  // plastic bottle blue
+        };
+
+        /// <summary>
+        /// Cover a can pile mound with small tilted can cylinders so
+        /// it reads as a pile of cans, not a grey dome. Deterministic
+        /// (seeded System.Random — never touches UnityEngine.Random,
+        /// which gameplay rolls depend on). Parented to the pile GO so
+        /// the South Yard pile's cans hide/show with the zone. The
+        /// mound dome math mirrors CanWorldSpawner (radius 4, height
+        /// 2.2); cans sit slightly sunk into the surface.
+        /// </summary>
+        private static void DressPile(GameObject pileGO, int canCount, int seed)
+        {
+            var rng = new System.Random(seed);
+            const float pileRadius = 4f;
+            const float moundHeight = 2.2f;
+            for (int i = 0; i < canCount; i++)
+            {
+                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float r = pileRadius * Mathf.Sqrt(0.08f + 0.92f * (float)rng.NextDouble());
+                float dome = Mathf.Sqrt(Mathf.Max(0f,
+                    1f - (r / pileRadius) * (r / pileRadius)));
+                float y = moundHeight * 0.35f + moundHeight * 0.5f * dome - 0.04f;
+                var pos = new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r);
+                var tilt = new Vector3(
+                    (float)(rng.NextDouble() * 140.0 - 70.0),
+                    (float)(rng.NextDouble() * 360.0),
+                    (float)(rng.NextDouble() * 140.0 - 70.0));
+                float s = 0.85f + (float)rng.NextDouble() * 0.5f;
+                CreatePrim("PileCan", PrimitiveType.Cylinder, pos,
+                    new Vector3(0.17f * s, 0.12f * s, 0.17f * s),
+                    CanColors[rng.Next(CanColors.Length)], tilt,
+                    pileGO.transform, castShadow: false);
+            }
+            // A spill ring of cans around the base.
+            for (int i = 0; i < canCount / 3; i++)
+            {
+                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float r = pileRadius + 0.2f + (float)rng.NextDouble() * 1.1f;
+                var pos = new Vector3(Mathf.Cos(angle) * r, 0.09f,
+                    Mathf.Sin(angle) * r);
+                var tilt = new Vector3(90f,
+                    (float)(rng.NextDouble() * 360.0), 0f);
+                CreatePrim("SpillCan", PrimitiveType.Cylinder, pos,
+                    new Vector3(0.17f, 0.12f, 0.17f),
+                    CanColors[rng.Next(CanColors.Length)], tilt,
+                    pileGO.transform, castShadow: false);
+            }
         }
     }
 }
