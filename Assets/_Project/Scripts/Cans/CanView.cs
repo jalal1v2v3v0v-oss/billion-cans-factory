@@ -1,3 +1,4 @@
+using BillionCansFactory.Core;
 using UnityEngine;
 
 namespace BillionCansFactory.Cans
@@ -31,11 +32,12 @@ namespace BillionCansFactory.Cans
             _renderer = body.GetComponent<MeshRenderer>();
             if (_renderer != null)
             {
-                // Tint the primitive's own material instance (see
-                // GameplayBootstrap.SetColor: build #11 proved the
-                // URP-first Shader.Find lookup leaves objects magenta
-                // on the phone). ApplyVisual re-tints this instance.
-                _materialInstance = _renderer.material;
+                // Resources-template material instance (builds
+                // #11-#13: the primitive's own material uses the
+                // error shader because Standard is stripped from the
+                // player). ApplyVisual re-tints this instance.
+                _materialInstance = DefaultMaterial.Tinted(Color.white);
+                _renderer.material = _materialInstance;
             }
         }
 

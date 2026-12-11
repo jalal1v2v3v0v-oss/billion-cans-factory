@@ -33,6 +33,7 @@ namespace BillionCansFactory.Editor
         public static void PreExport()
         {
             EnsureProjectFolders();
+            EnsureDefaultMaterials();
             EnsureScenes();
             ConfigurePlayer();
             Debug.Log("[CI] PreExport done: scenes generated and release settings applied; " +
@@ -44,6 +45,7 @@ namespace BillionCansFactory.Editor
             try
             {
                 EnsureProjectFolders();
+                EnsureDefaultMaterials();
                 EnsureScenes();
                 ConfigurePlayer();
                 BuildAndroid();
@@ -59,6 +61,73 @@ namespace BillionCansFactory.Editor
         {
             Directory.CreateDirectory("Assets/_Project/Scenes");
             Directory.CreateDirectory("build/Android");
+        }
+
+        /// <summary>
+        /// Builds #11-#13 rendered the whole world magenta: the
+        /// generated scenes contain no materials, so Unity strips the
+        /// built-in Standard shader from the player as unreferenced
+        /// and every runtime primitive gets the error shader. Create
+        /// real material assets under Resources (always shipped,
+        /// which keeps their shaders alive) for DefaultMaterial to
+        /// clone at runtime, and pin both shaders in GraphicsSettings'
+        /// Always Included Shaders as a second guarantee.
+        /// </summary>
+        private static void EnsureDefaultMaterials()
+        {
+            Directory.CreateDirectory("Assets/_Project/Resources");
+            EnsureMaterialAsset("Assets/_Project/Resources/BCFDefault.mat", "Standard");
+            EnsureMaterialAsset("Assets/_Project/Resources/BCFParticles.mat",
+                "Particles/Standard Unlit");
+            EnsureAlwaysIncludedShader("Standard");
+            EnsureAlwaysIncludedShader("Particles/Standard Unlit");
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        private static void EnsureMaterialAsset(string path, string shaderName)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                Debug.LogWarning("[CI] Shader not found in Editor: " + shaderName);
+                return;
+            }
+            AssetDatabase.CreateAsset(new Material(shader), path);
+            Debug.Log("[CI] Created material asset " + path + " (" + shaderName + ").");
+        }
+
+        private static void EnsureAlwaysIncludedShader(string shaderName)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null) return;
+            var graphicsSettings = AssetDatabase.LoadAssetAtPath<Object>(
+                "ProjectSettings/GraphicsSettings.asset");
+            if (graphicsSettings == null)
+            {
+                Debug.LogWarning("[CI] GraphicsSettings asset not found; " +
+                    "Always Included Shaders left as-is.");
+                return;
+            }
+            var serialized = new SerializedObject(graphicsSettings);
+            var shaders = serialized.FindProperty("m_AlwaysIncludedShaders");
+            if (shaders == null)
+            {
+                Debug.LogWarning("[CI] 'm_AlwaysIncludedShaders' not found " +
+                    "in GraphicsSettings.");
+                return;
+            }
+            for (int i = 0; i < shaders.arraySize; i++)
+            {
+                if (shaders.GetArrayElementAtIndex(i).objectReferenceValue == shader)
+                    return; // already pinned
+            }
+            int index = shaders.arraySize;
+            shaders.InsertArrayElementAtIndex(index);
+            shaders.GetArrayElementAtIndex(index).objectReferenceValue = shader;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log("[CI] Pinned shader in Always Included Shaders: " + shaderName);
         }
 
         private static void EnsureScenes()

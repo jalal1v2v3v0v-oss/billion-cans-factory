@@ -37,14 +37,18 @@ namespace BillionCansFactory.Player
         {
             if (background == null) return;
             Vector2 centre = background.position;
-            Vector2 offset = eventData.position - centre;
-            // Screen Y points down; stick Y must point up (forward).
-            Vector2 stick = new Vector2(offset.x, -offset.y);
+            // Screen space in Unity is Y-up (origin bottom-left), and
+            // PointerEventData.position is in screen space — so pushing
+            // the knob UP already gives a positive offset.y = forward.
+            // Build #13 negated it ("screen Y points down"), which
+            // inverted forward/backward on the phone: pushing up walked
+            // backward. Do not negate.
+            Vector2 stick = eventData.position - centre;
             if (stick.magnitude > radius)
                 stick = stick.normalized * radius;
             Value = stick / radius;
             if (knob != null)
-                knob.position = centre + new Vector2(stick.x, -stick.y);
+                knob.position = centre + stick;
         }
 
         public void OnPointerUp(PointerEventData eventData)

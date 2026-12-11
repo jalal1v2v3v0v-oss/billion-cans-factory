@@ -40,6 +40,7 @@ namespace BillionCansFactory.Factory
         protected bool HasCurrentBatch;
 
         private MeshRenderer _statusLight;
+        private bool _lightMaterialReady;
 
         /// <summary>Global processing-speed multiplier from the Processing Speed upgrade (Phase D). Default 1.</summary>
         public static float GlobalSpeedMultiplier = 1f;
@@ -90,6 +91,15 @@ namespace BillionCansFactory.Factory
                 MachineStatus.Disabled => Color.gray,
                 _ => Color.white,
             };
+            // First refresh swaps in a Resources-template material:
+            // the primitive's own material uses the error shader
+            // (Standard is stripped from the player, builds #11-#13).
+            if (!_lightMaterialReady)
+            {
+                _statusLight.material = DefaultMaterial.Tinted(color);
+                _lightMaterialReady = true;
+                return;
+            }
             var mat = _statusLight.material;
             if (mat != null) mat.color = color;
         }

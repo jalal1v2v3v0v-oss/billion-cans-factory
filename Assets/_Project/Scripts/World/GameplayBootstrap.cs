@@ -765,13 +765,15 @@ namespace BillionCansFactory.World
         {
             var renderer = go.GetComponent<MeshRenderer>();
             if (renderer == null) return;
-            // Tint the primitive's own material. Never Shader.Find a
-            // shader at runtime: build #11 proved the URP-first lookup
-            // leaves every world object magenta on the phone (the error
-            // shader), while the primitive's built-in material renders
-            // fine — the ground plane is the proof. renderer.material
-            // is a per-object instance, so tinting it is safe.
-            renderer.material.color = color;
+            // Builds #11-#13: the whole world rendered magenta. The
+            // scenes are generated at build time with no materials, so
+            // Unity strips the built-in Standard shader from the
+            // player and every runtime primitive gets the error
+            // shader — tinting the primitive's own material (build
+            // #13) changed nothing, the ground went magenta too.
+            // DefaultMaterial clones a Resources template whose
+            // shader is guaranteed shipped (see DefaultMaterial.cs).
+            renderer.material = DefaultMaterial.Tinted(color);
         }
     }
 }

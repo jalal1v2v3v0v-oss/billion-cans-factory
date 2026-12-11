@@ -260,19 +260,19 @@ namespace BillionCansFactory.UI
             LookArea = lookGO.AddComponent<TouchLookArea>();
 
             // Joystick (bottom-left). Build #9 shipped it nearly invisible
-            // (a 14% white disc on brown ground) and the player never found
-            // it, so nobody moved in 60 seconds of play: a dark underlay
-            // disc now guarantees contrast against sky and ground alike,
-            // with a brighter ring and knob on top.
+            // and nobody found it; build #13 proved the built-in Knob
+            // sprite does not render in the player (nested squares,
+            // a third of the screen wide). CircleGraphic draws a real
+            // disc mesh, sized for a thumb: dark underlay for contrast,
+            // brighter ring and knob on top.
             var joyUnderGO = new GameObject("JoystickUnderlay");
             joyUnderGO.transform.SetParent(root, false);
             var joyUnder = joyUnderGO.AddComponent<RectTransform>();
             joyUnder.anchorMin = Vector2.zero;
             joyUnder.anchorMax = Vector2.zero;
-            joyUnder.anchoredPosition = new Vector2(170f, 170f);
-            joyUnder.sizeDelta = new Vector2(300f, 300f);
-            var joyUnderImage = joyUnderGO.AddComponent<Image>();
-            joyUnderImage.sprite = CircleSprite();
+            joyUnder.anchoredPosition = new Vector2(150f, 150f);
+            joyUnder.sizeDelta = new Vector2(240f, 240f);
+            var joyUnderImage = joyUnderGO.AddComponent<CircleGraphic>();
             joyUnderImage.color = new Color(0f, 0f, 0f, 0.45f);
             joyUnderImage.raycastTarget = false; // never eats touches
 
@@ -281,10 +281,9 @@ namespace BillionCansFactory.UI
             var joyBg = joyGO.AddComponent<RectTransform>();
             joyBg.anchorMin = Vector2.zero;
             joyBg.anchorMax = Vector2.zero;
-            joyBg.anchoredPosition = new Vector2(170f, 170f);
-            joyBg.sizeDelta = new Vector2(260f, 260f);
-            var joyImage = joyGO.AddComponent<Image>();
-            joyImage.sprite = CircleSprite();
+            joyBg.anchoredPosition = new Vector2(150f, 150f);
+            joyBg.sizeDelta = new Vector2(210f, 210f);
+            var joyImage = joyGO.AddComponent<CircleGraphic>();
             joyImage.color = new Color(1f, 1f, 1f, 0.32f);
 
             var knobGO = new GameObject("Knob");
@@ -293,18 +292,18 @@ namespace BillionCansFactory.UI
             knob.anchorMin = new Vector2(0.5f, 0.5f);
             knob.anchorMax = new Vector2(0.5f, 0.5f);
             knob.anchoredPosition = Vector2.zero;
-            knob.sizeDelta = new Vector2(130f, 130f);
-            var knobImage = knobGO.AddComponent<Image>();
-            knobImage.sprite = CircleSprite();
+            knob.sizeDelta = new Vector2(96f, 96f);
+            var knobImage = knobGO.AddComponent<CircleGraphic>();
             knobImage.color = new Color(1f, 1f, 1f, 0.85f);
+            knobImage.raycastTarget = false; // drags land on the ring
 
             Joystick = joyGO.AddComponent<TouchJoystick>();
-            Joystick.SetParts(joyBg, knob, 110f);
+            Joystick.SetParts(joyBg, knob, 64f);
 
             // Small label above the stick so the player finds it at a
             // glance — in two builds nobody found the joystick.
             _moveLabel = Label(root, "MoveLabel", 24, TextAnchor.MiddleCenter,
-                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 352f));
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(150f, 292f));
             _moveLabel.text = Strings.MoveLabel;
 
             // Top bar texts.
@@ -457,16 +456,5 @@ namespace BillionCansFactory.UI
             exit.callback.AddListener(_ => onHold?.Invoke(false));
             trigger.triggers.Add(exit);
         }
-
-        /// <summary>
-        /// Round sprite for the joystick. Build #11 proved a sprite
-        /// generated at runtime never renders on the phone (the joystick
-        /// was invisible in two builds), while every plain-colour Image
-        /// renders fine. Unity's built-in Knob sprite ships in every
-        /// build; if it is ever missing, the Image falls back to a solid
-        /// colour rect, which still draws.
-        /// </summary>
-        private static Sprite CircleSprite() =>
-            Resources.GetBuiltinResource<Sprite>("UI/Skin/Knob.psd");
     }
 }
