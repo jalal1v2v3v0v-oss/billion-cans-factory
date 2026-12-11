@@ -47,6 +47,14 @@ namespace BillionCansFactory.World
         private static readonly Vector3 SouthPilePos = new Vector3(12f, 0f, 10.3f);
         private static readonly Vector3 EastPilePos = new Vector3(17.5f, 0f, 3f);
         private static readonly Vector3 WestPilePos = new Vector3(-12.5f, 0f, 10f);
+        // Batch E North Yard: north-west, west of the factory shell
+        // and north of the main heap — genuinely open ground (the
+        // factory closes x -5..24 at z -10, main heap at (-11,-3),
+        // billboard at (-16.5,-9), pine at (-15,-6)). Gate in a new
+        // fence line at z = -7, reachable on foot from the main yard
+        // without crossing any locked zone.
+        private static readonly Vector3 NorthPilePos = new Vector3(-10.5f, 0f, -11f);
+        private static readonly Vector3 NorthGatePos = new Vector3(-10f, 0f, -7f);
         [SerializeField] private Vector3 kioskPosition = new Vector3(6f, 0f, -4f);
         [SerializeField] private Vector3 playerStart = new Vector3(0f, 1f, 6f);
 
@@ -62,10 +70,15 @@ namespace BillionCansFactory.World
         private ZoneGate _southGate;
         private ZoneGate _eastGate;
         private ZoneGate _westGate;
+        private ZoneGate _northGate;
         private CanWorldSpawner _pile;
         private CanWorldSpawner _southPile;
         private CanWorldSpawner _eastPile;
         private CanWorldSpawner _westPile;
+        private CanWorldSpawner _northPile;
+        private MachineUpgradePanel _machinePanel;
+        private CompanyContracts _contracts;
+        private int _realMachineIndex;
         private Light _sun;
         private Camera _mainCamera;
         private SorterMachine _sorter;
@@ -109,6 +122,9 @@ namespace BillionCansFactory.World
             BuildSouthYard();
             BuildEastYard();
             BuildWestYard();
+            BuildNorthYard();
+            BuildMachinePanel();
+            BuildContracts();
             BuildWorkers();
             BuildTruckDock();
             BuildDayNightAndAmbience();
@@ -551,6 +567,9 @@ namespace BillionCansFactory.World
                 new Vector3(11f, 0.04f, 2.5f), asphalt, removeCollider: true);
             CreateBox("RoadKiosk", new Vector3(3f, 0.02f, -4f),
                 new Vector3(6f, 0.04f, 2.5f), asphalt, removeCollider: true);
+            // Batch E: branch from the pile road to the North Yard gate.
+            CreateBox("RoadNorth", new Vector3(-10f, 0.02f, -5f),
+                new Vector3(2.5f, 0.04f, 4.5f), asphalt, removeCollider: true);
             // Edge lines on the main road + centre dashes.
             foreach (float sx in new[] { -1.38f, 1.38f })
                 CreateBox("RoadEdge", new Vector3(sx, 0.045f, -1f),
@@ -763,6 +782,8 @@ namespace BillionCansFactory.World
                 if ((x - 6f) * (x - 6f) + (z + 4f) * (z + 4f) < 7f) return false; // kiosk
                 if ((x + 12.5f) * (x + 12.5f) + (z - 10f) * (z - 10f) < 12f) return false; // west heap
                 if ((x + 5.5f) * (x + 5.5f) + (z - 3f) * (z - 3f) < 5f) return false; // monument
+                if ((x + 10.5f) * (x + 10.5f) + (z + 11f) * (z + 11f) < 12f) return false; // north heap
+                if (z > -7.4f && z < -2.6f && x > -11.6f && x < -8.4f) return false; // north road
                 return true;
             }
 
@@ -1184,9 +1205,34 @@ namespace BillionCansFactory.World
             // Batch C: fixed name sign over every real machine so the
             // longer line (dryer/recycle) stays readable.
             if (displayName != "Conveyor")
+            {
                 AddSign(displayName + "Sign", displayName.ToUpperInvariant(),
                     position + new Vector3(0f, size.y + 0.85f, 0.55f),
                     44, Color.white);
+                // Batch E: line position prices the per-machine
+                // upgrade; five gold pips on an accent band across
+                // the upper front light up one per level, so the
+                // level reads at a glance. Collider-free dressing.
+                machine.SetLineIndex(_realMachineIndex++);
+                var band = CreateBox(displayName + "LevelBand",
+                    position + new Vector3(0f, size.y - 0.2f,
+                        size.z * 0.5f + 0.04f),
+                    new Vector3(size.x * 0.82f, 0.3f, 0.05f),
+                    new Color(0.1f, 0.1f, 0.12f), removeCollider: true);
+                var pips = new List<GameObject>();
+                for (int i = 0; i < MachineBase.MaxUpgradeLevel; i++)
+                {
+                    var pip = CreatePrim(displayName + "LevelPip" + i,
+                        PrimitiveType.Sphere,
+                        position + new Vector3(-0.44f + i * 0.22f,
+                            size.y - 0.2f, size.z * 0.5f + 0.1f),
+                        new Vector3(0.17f, 0.17f, 0.1f),
+                        new Color(1f, 0.8f, 0.2f), emissive: true,
+                        castShadow: false);
+                    pips.Add(pip);
+                }
+                machine.SetLevelVisuals(pips, band);
+            }
 
             // Status light on a short pole at the front-right corner:
             // green working, yellow idle, red blocked. (Was centred on
@@ -1737,6 +1783,109 @@ namespace BillionCansFactory.World
             _westGate.Setup(requirement, fenceGO, pileGO);
         }
 
+        private void BuildNorthYard()
+        {
+            // Fifth zone (Batch E): richest mix yet (more glass /
+            // mixed / coloured, little damaged) in the open north-
+            // west ground west of the factory shell. Fence line at
+            // z = -7 from the west perimeter to the factory wall,
+            // gate gap at x = -10 on the north road branch; the
+            // heap sits well north of the gate so it never blocks
+            // entry. Same pattern as other yards: inactive pile is
+            // the lock, fence + gate are the cue, gate collider
+            // disables on unlock (ZoneGate.RefreshState).
+            var pileGO = new GameObject("NorthCanPile");
+            pileGO.transform.position = NorthPilePos;
+            pileGO.SetActive(false); // configure before Awake builds it
+            var pileCollider = pileGO.AddComponent<SphereCollider>();
+            pileCollider.center = new Vector3(0f, 0.7f, 0f);
+            pileCollider.radius = 2.85f;
+            var spawner = pileGO.AddComponent<CanWorldSpawner>();
+            _northPile = spawner;
+            spawner.ConfigurePile(2.4f, 1.05f, 14);
+            // Al 68 / Pl 10 / Gl 6 / Mixed 6 / Coloured 7 / Damaged 3
+            spawner.SetWeights(new[] { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f });
+            DressPile(pileGO, 105, 424243, 2.4f, 1.05f,
+                new[] { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f });
+            CreatePrim("NorthPileRing", PrimitiveType.Cylinder,
+                new Vector3(0f, 0.03f, 0f), new Vector3(5.4f, 0.03f, 5.4f),
+                new Color(0.35f, 0.75f, 0.85f), parent: pileGO.transform,
+                castShadow: false);
+
+            // Removable fence along z = -7 (west perimeter x=-15 to
+            // factory wall x=-5) with the gate gap at x = -10.
+            var fenceGO = new GameObject("NorthYardFence");
+            var fenceWood = new Color(0.55f, 0.4f, 0.2f);
+            foreach (float segX in new[] { -13.2f, -6.8f })
+            {
+                CreateBox("NorthFenceSeg", new Vector3(segX, 0.75f, -7f),
+                    new Vector3(3.6f, 1.5f, 0.35f), fenceWood,
+                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+            }
+            foreach (float y in new[] { 0.45f, 0.9f })
+                CreateBox("NorthGateRail", new Vector3(-10f, y, -7f),
+                    new Vector3(2.6f, 0.1f, 0.07f), fenceWood,
+                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+
+            var gateGO = new GameObject("NorthYardGate");
+            gateGO.transform.position = NorthGatePos;
+            var gateCollider = gateGO.AddComponent<BoxCollider>();
+            gateCollider.center = new Vector3(0f, 1f, 0f);
+            gateCollider.size = new Vector3(2.6f, 2f, 0.6f);
+            // Sign board + fixed depth-tested text facing south
+            // toward the approaching player (yaw 180, like East/
+            // West gate signs; AddSign mounts its own backing board,
+            // this gold board frames it).
+            CreateBox("NorthGateSign", new Vector3(-10f, 1.85f, -7.12f),
+                new Vector3(2.4f, 0.55f, 0.1f), new Color(0.85f, 0.7f, 0.2f),
+                removeCollider: true);
+            AddSign("NorthYardSign", "NORTH YARD 6000",
+                new Vector3(-10f, 1.85f, -6.95f), 44,
+                new Color(0.16f, 0.12f, 0.05f));
+            var gateWood = new Color(0.42f, 0.3f, 0.17f);
+            foreach (float sx in new[] { -1.35f, 1.35f })
+            {
+                CreateCyl("NorthGatePost", new Vector3(sx, 1.15f, 0f),
+                    0.11f, 2.3f, gateWood, parent: gateGO.transform);
+                CreatePrim("NorthGatePostCap", PrimitiveType.Sphere,
+                    new Vector3(sx, 2.36f, 0f), new Vector3(0.3f, 0.22f, 0.3f),
+                    new Color(0.35f, 0.75f, 0.85f), parent: gateGO.transform);
+            }
+            CreatePrim("NorthGateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
+                new Vector3(3.1f, 0.2f, 0.24f), gateWood, parent: gateGO.transform);
+            _northGate = gateGO.AddComponent<ZoneGate>();
+            var requirement = new UnlockService.ZoneRequirement
+            {
+                ZoneId = "north_yard",
+                DisplayName = "North Yard",
+                CostMoney = 6000,
+                RequiredProcessed = 2000,
+                RequiredZoneId = "west_yard",
+            };
+            _northGate.Setup(requirement, fenceGO, pileGO);
+        }
+
+        private void BuildMachinePanel()
+        {
+            // Batch E per-machine upgrade panel; machines raise
+            // OnUpgradePanelRequested when used with nothing to
+            // feed/sell. Opening freezes movement like the shop.
+            var panelGO = new GameObject("MachineUpgradePanel");
+            _machinePanel = panelGO.AddComponent<MachineUpgradePanel>();
+            _machinePanel.BindPlayer(_playerTransform);
+            _machinePanel.OnVisibilityChanged =
+                open => _controller?.SetMovementEnabled(!open);
+            MachineBase.OnUpgradePanelRequested =
+                machine => _machinePanel.Open(machine);
+        }
+
+        private void BuildContracts()
+        {
+            // Batch E company contracts (card top-right).
+            var contractsGO = new GameObject("CompanyContracts");
+            _contracts = contractsGO.AddComponent<CompanyContracts>();
+        }
+
         private void BuildDayNightAndAmbience()
         {
             // Day/night cycle (round 2): sun arc + lamps at night.
@@ -1802,8 +1951,9 @@ namespace BillionCansFactory.World
                     SouthPilePos + new Vector3(-2.7f, 0f, 0f),
                     EastPilePos + new Vector3(-2f, 0f, -2f),
                     WestPilePos + new Vector3(2.2f, 0f, -1.65f),
+                    NorthPilePos + new Vector3(0f, 0f, 2.9f),
                 },
-                new[] { "", "south_yard", "east_yard", "west_yard" });
+                new[] { "", "south_yard", "east_yard", "west_yard", "north_yard" });
             // Batch B: Billion Monument, special orders, daily quests.
             var batchBGO = new GameObject("BatchBExtras");
             batchBGO.AddComponent<BatchBExtras>();
@@ -1811,7 +1961,8 @@ namespace BillionCansFactory.World
                 new Vector3(-2f, 0f, -10f),
                 new Vector3(10f, 0f, 4f),
                 new Vector3(15f, 0f, 0.5f),
-                new Vector3(-9f, 0f, 7f));
+                new Vector3(-9f, 0f, 7f),
+                NorthGatePos);
         }
 
         private void BuildWorkers()
@@ -1821,7 +1972,7 @@ namespace BillionCansFactory.World
             // applier, on purchase and on save load alike.
             var workersGO = new GameObject("WorkerManager");
             var workers = workersGO.AddComponent<WorkerManager>();
-            workers.Bind(_pile, _southPile, _eastPile, _westPile, _sorter);
+            workers.Bind(_pile, _southPile, _eastPile, _westPile, _northPile, _sorter);
             // Batch D operators station at real machines in line
             // order (conveyors excluded).
             var realMachines = new List<MachineBase>();
@@ -1877,6 +2028,13 @@ namespace BillionCansFactory.World
             _southGate?.RefreshState();
             _eastGate?.RefreshState();
             _westGate?.RefreshState();
+            _northGate?.RefreshState();
+            // Batch E: machine levels are upgrades — they reset too;
+            // any company contract is dropped.
+            foreach (var machine in _factoryMachines)
+                machine.SetUpgradeLevel(0);
+            _contracts?.ResetForPrestige();
+            _machinePanel?.Close();
             _missionTracker?.RestoreFromSave(
                 new Dictionary<string, long>(),
                 new HashSet<string>(), string.Empty);
@@ -1956,6 +2114,28 @@ namespace BillionCansFactory.World
                         counted = batch.Counted,
                     });
                 }
+            }
+
+            // Batch E per-machine levels + company contract.
+            foreach (var machine in _factoryMachines)
+                if (machine.IsUpgradeable && machine.UpgradeLevel > 0)
+                    data.machineUpgradeEntries.Add(
+                        new SaveData.SaveUpgradeEntry
+                        {
+                            upgradeId = machine.MachineId,
+                            level = machine.UpgradeLevel,
+                        });
+            if (_contracts != null)
+            {
+                _contracts.Snapshot(out int cState, out int cMaterial,
+                    out long cTarget, out long cProgress,
+                    out long cReward, out float cSeconds);
+                data.contractState = cState;
+                data.contractMaterial = cMaterial;
+                data.contractTarget = cTarget;
+                data.contractProgress = cProgress;
+                data.contractReward = cReward;
+                data.contractSecondsLeft = cSeconds;
             }
 
             // JsonUtility skips Dictionary fields: mirror upgrade
@@ -2128,10 +2308,29 @@ namespace BillionCansFactory.World
                 _truck.RestoreStorage(stored);
             }
 
+            // Batch E machine levels (old saves: none = level 0)
+            // and the company contract as it was left.
+            if (data.machineUpgradeEntries != null)
+            {
+                var levelById = new Dictionary<string, int>();
+                foreach (var entry in data.machineUpgradeEntries)
+                    if (!string.IsNullOrEmpty(entry.upgradeId))
+                        levelById[entry.upgradeId] = entry.level;
+                foreach (var machine in _factoryMachines)
+                    if (levelById.TryGetValue(machine.MachineId,
+                            out int lvl))
+                        machine.SetUpgradeLevel(lvl);
+            }
+            _contracts?.Restore(data.contractState,
+                data.contractMaterial, data.contractTarget,
+                data.contractProgress, data.contractReward,
+                data.contractSecondsLeft);
+
             // Yard gates: match the restored unlock state.
             _southGate?.RefreshState();
             _eastGate?.RefreshState();
             _westGate?.RefreshState();
+            _northGate?.RefreshState();
 
             // Machine buffers (Phase C): restore each machine's input and
             // output queues by id. Unknown ids (older saves) are skipped.

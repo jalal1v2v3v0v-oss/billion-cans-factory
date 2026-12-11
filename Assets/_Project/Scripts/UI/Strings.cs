@@ -70,6 +70,7 @@ namespace BillionCansFactory.UI
             "process_500" => Arabic ? "عالج 500 علبة" : "Process 500 cans",
             "earn_5000" => Arabic ? "اربح 5000 عملة" : "Earn 5000 coins",
             "unlock_west" => Arabic ? "افتح الساحة الغربية" : "Open the West Yard",
+            "unlock_north" => Arabic ? "افتح الساحة الشمالية" : "Open the North Yard",
             _ => missionId,
         };
 
@@ -80,6 +81,17 @@ namespace BillionCansFactory.UI
             if (!Arabic) return englishLabel;
             if (englishLabel.StartsWith("Check "))
                 return T(englishLabel, "افحص " + MachineName(englishLabel.Substring(6)));
+            if (englishLabel.StartsWith("Upgrade ") &&
+                englishLabel.Contains(" Lv "))
+            {
+                // "Upgrade Sorter Lv 2"
+                string rest = englishLabel.Substring("Upgrade ".Length);
+                int lv = rest.LastIndexOf(" Lv ");
+                string machine = rest.Substring(0, lv);
+                string level = rest.Substring(lv + 4);
+                return T(englishLabel,
+                    "طوّر " + MachineName(machine) + " — مستوى " + level);
+            }
             if (englishLabel.StartsWith("Unlock ") && englishLabel.Contains(" — "))
             {
                 // "Unlock South Yard — 300 coins" / "Unlock East Yard — 1000 coins"
@@ -99,7 +111,9 @@ namespace BillionCansFactory.UI
                 "Pick up can" => T(englishLabel, "التقط علبة"),
                 "Sell cans" => T(englishLabel, "بِع العلب"),
                 "Feed cans into sorter" => T(englishLabel, "أدخل العلب في الفرازة"),
+                "Feed sorter / upgrade" => T(englishLabel, "غذِّ الفرازة / طوّرها"),
                 "Sell packed cans" => T(englishLabel, "بِع العلب المعبأة"),
+                "Sell packed / upgrade" => T(englishLabel, "بِع المعبأة / طوّر المغلّفة"),
                 "Store packed cans" => T(englishLabel, "خزّن العلب المعبأة على منصات"),
                 "Call sales truck" => T(englishLabel, "استدعِ شاحنة البيع"),
                 _ => englishLabel,
@@ -125,6 +139,7 @@ namespace BillionCansFactory.UI
             "south_yard" => Arabic ? "الساحة الجنوبية" : "South Yard",
             "east_yard" => Arabic ? "الساحة الشرقية" : "East Yard",
             "west_yard" => Arabic ? "الساحة الغربية" : "West Yard",
+            "north_yard" => Arabic ? "الساحة الشمالية" : "North Yard",
             _ => zoneId,
         };
 
@@ -133,6 +148,7 @@ namespace BillionCansFactory.UI
             "South Yard" => "الساحة الجنوبية",
             "East Yard" => "الساحة الشرقية",
             "West Yard" => "الساحة الغربية",
+            "North Yard" => "الساحة الشمالية",
             _ => englishName,
         };
 
@@ -152,6 +168,11 @@ namespace BillionCansFactory.UI
                 needEn += $"{missingProcessed} more processed cans";
                 needAr += $"{missingProcessed} علبة معالجة إضافية";
             }
+            // Both zero = only the previous yard is missing
+            // (West needs East, North needs West).
+            if (needEn.Length == 0)
+                return T($"{ZoneName(zoneId)} needs the previous yard opened first.",
+                    $"{ZoneName(zoneId)} تحتاج إلى فتح الساحة السابقة أولاً.");
             return T($"{ZoneName(zoneId)} needs {needEn}.",
                 $"{ZoneName(zoneId)} تحتاج إلى {needAr}.");
         }
@@ -373,6 +394,69 @@ namespace BillionCansFactory.UI
             T($"Pallets in storage: {pallets} ({stored} cans)",
                 $"منصات في المخزون: {pallets} ({stored} علبة)");
 
+        // ---------- Batch E: machine upgrades, contracts, North Yard ----------
+        public static string MachinePanelTitle(string machineLogical, int level, int max) =>
+            T($"{machineLogical} — Lv {level}/{max}",
+              $"{machineLogical} — مستوى {level}/{max}");
+        public static string MachinePanelBody(float speedNow, float cycleNow,
+            int bufferNow, bool maxed, float speedNext, float cycleNext,
+            int bufferNext) => maxed
+            ? T($"Speed x{speedNow:F2}  •  {cycleNow:F1}s per batch\n" +
+                $"Buffer: {bufferNow} slots in / out\n" +
+                "Fully upgraded — this machine is at its best!",
+                $"السرعة ×{speedNow:F2}  •  {cycleNow:F1} ث لكل دفعة\n" +
+                $"المخزن: {bufferNow} خانة داخل / خارج\n" +
+                "مطوّرة بالكامل — هذه الآلة في أفضل حال!")
+            : T($"Speed x{speedNow:F2}  •  {cycleNow:F1}s per batch\n" +
+                $"Buffer: {bufferNow} slots in / out\n" +
+                $"Next level: speed x{speedNext:F2} ({cycleNext:F1}s), " +
+                $"buffer {bufferNext} slots",
+                $"السرعة ×{speedNow:F2}  •  {cycleNow:F1} ث لكل دفعة\n" +
+                $"المخزن: {bufferNow} خانة داخل / خارج\n" +
+                $"المستوى التالي: سرعة ×{speedNext:F2} ({cycleNext:F1} ث)، " +
+                $"مخزن {bufferNext} خانة");
+        public static string MachineUpgradeBuy(long cost) =>
+            T($"Upgrade — {Num(cost)} coins", $"طوّر — {Num(cost)} عملة");
+        public static string Close => T("Close", "إغلاق");
+        public static string MachineUpgraded(string machineLogical, int level) =>
+            T($"{machineLogical} upgraded to Lv {level}!",
+              $"تمت ترقية {machineLogical} إلى المستوى {level}!");
+
+        public static string ContractTitle => T("Company contract", "عقد شركة");
+        public static string ContractOffer(string whatLogical, long target,
+            long reward, int minutes) =>
+            T($"Sell {target} {whatLogical} within {minutes} min\n" +
+              $"Reward +{Num(reward)} coins",
+              $"بِع {target} {whatLogical} خلال {minutes} دقيقة\n" +
+              $"المكافأة +{Num(reward)} عملة");
+        public static string ContractActive(string whatLogical, long progress,
+            long target, int secondsLeft, long reward) =>
+            T($"Sell {whatLogical}  {progress}/{target}\n" +
+              $"Reward +{Num(reward)} coins   {secondsLeft / 60}:{secondsLeft % 60:D2} left",
+              $"بِع {whatLogical}  {progress}/{target}\n" +
+              $"المكافأة +{Num(reward)} عملة   بقي {secondsLeft / 60}:{secondsLeft % 60:D2}");
+        /// <summary>Contract subject in LOGICAL order: a material, or
+        /// packed/premium output when material is -1.</summary>
+        public static string ContractWhat(int material) => material < 0
+            ? (Arabic ? "علبة معبأة أو مميزة" : "packed/premium cans")
+            : (Arabic ? "علبة " + MaterialName(material)
+                      : MaterialName(material) + " cans");
+        public static string ContractAccept => T("Accept", "اقبل");
+        public static string ContractDecline => T("Decline", "ارفض");
+        public static string ContractNew =>
+            T("A company wants a contract — check the card!",
+              "شركة تريد عقداً — انظر البطاقة!");
+        public static string ContractAccepted =>
+            T("Contract accepted. Good luck!", "تم قبول العقد. بالتوفيق!");
+        public static string ContractDone(long reward) =>
+            T($"Contract complete! +{Num(reward)} coins.",
+              $"اكتمل العقد! +{Num(reward)} عملة.");
+        public static string ContractExpired =>
+            T("The contract expired — no penalty.",
+              "انتهت مهلة العقد — دون أي عقوبة.");
+        public static string ContractDeclined =>
+            T("Contract declined.", "تم رفض العقد.");
+
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>
             T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");
@@ -436,12 +520,13 @@ namespace BillionCansFactory.UI
                 return ArabicText.Display(
                     $"بعت {m.Groups[1].Value} علبة مقابل {m.Groups[2].Value} عملة.", true);
             if ((m = Regex.Match(english,
-                    @"^(South|East|West) Yard needs (.+)\.$")).Success)
+                    @"^(South|East|West|North) Yard needs (.+)\.$")).Success)
             {
                 string zone = m.Groups[1].Value switch
                 {
                     "East" => "الساحة الشرقية",
                     "West" => "الساحة الغربية",
+                    "North" => "الساحة الشمالية",
                     _ => "الساحة الجنوبية",
                 };
                 string need = m.Groups[2].Value
@@ -480,6 +565,7 @@ namespace BillionCansFactory.UI
                 "South Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الجنوبية! كومة أغنى بانتظارك.", true),
                 "East Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الشرقية! كومة أغنى بانتظارك.", true),
                 "West Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الغربية! كومة أغنى بانتظارك.", true),
+                "North Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الشمالية! كومة أغنى بانتظارك.", true),
                 "Sorter input is full." => ArabicText.Display("مدخل الفرازة ممتلئ.", true),
                 "No packed cans yet — the line is still working." => ArabicText.Display("لا علب معبأة بعد — الخط ما زال يعمل.", true),
                 "Nothing sellable in your bag." => ArabicText.Display("لا شيء قابل للبيع في حقيبتك.", true),

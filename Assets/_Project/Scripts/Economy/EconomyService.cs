@@ -91,6 +91,8 @@ namespace BillionCansFactory.Economy
             // (manual kiosk + packer both funnel through here).
             GameStats.OnSold?.Invoke((int)batch.Material,
                 batch.Quantity, price);
+            GameStats.OnSoldBatch?.Invoke((int)batch.Material,
+                (int)batch.State, batch.Quantity, price);
             return price;
         }
     }

@@ -45,6 +45,7 @@ namespace BillionCansFactory.Workers
         private CanWorldSpawner _southPile;
         private CanWorldSpawner _eastPile;
         private CanWorldSpawner _westPile;
+        private CanWorldSpawner _northPile;
         private SorterMachine _sorter;
         private float _speedMultiplier = 1f;
         private int _carryCapacity = WorkerAgent.BaseCarryCapacity;
@@ -78,7 +79,7 @@ namespace BillionCansFactory.Workers
         private WorkerAgent.Obstacle[] BuildObstacles()
         {
             var list = new List<WorkerAgent.Obstacle>();
-            foreach (var pile in new[] { _pile, _southPile, _eastPile, _westPile })
+            foreach (var pile in new[] { _pile, _southPile, _eastPile, _westPile, _northPile })
                 if (pile != null)
                     list.Add(new WorkerAgent.Obstacle
                     {
@@ -99,12 +100,13 @@ namespace BillionCansFactory.Workers
         /// yards are skipped by the agents until opened.</summary>
         public void Bind(CanWorldSpawner pile, CanWorldSpawner southPile,
             CanWorldSpawner eastPile, CanWorldSpawner westPile,
-            SorterMachine sorter)
+            CanWorldSpawner northPile, SorterMachine sorter)
         {
             _pile = pile;
             _southPile = southPile;
             _eastPile = eastPile;
             _westPile = westPile;
+            _northPile = northPile;
             _sorter = sorter;
         }
 
@@ -266,6 +268,15 @@ namespace BillionCansFactory.Workers
                     Stand = EdgeStand(_westPile,
                         new Vector3(0.8f, 0f, -0.6f)),
                     Mid = new Vector3(-6.5f + lane * 0.6f, 0f, 1.5f),
+                },
+                // Batch E North Yard: stand on the heap's south edge
+                // (gate side), mid on open ground east of the main
+                // heap so the walk threads the north gate gap.
+                new WorkerAgent.Route
+                {
+                    Pile = _northPile, ZoneId = "north_yard",
+                    Stand = EdgeStand(_northPile, Vector3.forward),
+                    Mid = new Vector3(-8.5f + lane * 0.6f, 0f, -5.5f),
                 },
             };
 

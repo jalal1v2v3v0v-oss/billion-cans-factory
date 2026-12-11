@@ -50,6 +50,7 @@ namespace BillionCansFactory.Progression
         private long _workersHired;
         private long _eastUnlocked;
         private long _westUnlocked;
+        private long _northUnlocked;
         private long _lastBalance;
         private bool _victoryRaised;
 
@@ -135,6 +136,8 @@ namespace BillionCansFactory.Progression
                 ?.IsUnlocked("east_yard") ?? false) ? 1 : 0;
             _westUnlocked = (ServiceRegistry.Get<UnlockService>()
                 ?.IsUnlocked("west_yard") ?? false) ? 1 : 0;
+            _northUnlocked = (ServiceRegistry.Get<UnlockService>()
+                ?.IsUnlocked("north_yard") ?? false) ? 1 : 0;
         }
 
         private void BuildChain()
@@ -166,7 +169,9 @@ namespace BillionCansFactory.Progression
             _chain.Add(CreateMission("earn_5000", "Earn 5000 coins", "Earn 5000 coins in total.",
                 MissionTargetKind.EarnMoney, 5000, 500, "unlock_west"));
             _chain.Add(CreateMission("unlock_west", "Open the West Yard", "Unlock the West Yard gate.",
-                MissionTargetKind.UnlockWestYard, 1, 600, ""));
+                MissionTargetKind.UnlockWestYard, 1, 600, "unlock_north"));
+            _chain.Add(CreateMission("unlock_north", "Open the North Yard", "Unlock the North Yard gate.",
+                MissionTargetKind.UnlockNorthYard, 1, 1000, ""));
         }
 
         private static MissionDefinition CreateMission(string id, string name, string desc,
@@ -240,6 +245,7 @@ namespace BillionCansFactory.Progression
             _zonesUnlocked++;
             if (zoneId == "east_yard") _eastUnlocked = 1;
             if (zoneId == "west_yard") _westUnlocked = 1;
+            if (zoneId == "north_yard") _northUnlocked = 1;
             FeedActiveMission();
         }
 
@@ -266,6 +272,7 @@ namespace BillionCansFactory.Progression
                 MissionTargetKind.HireWorker => _workersHired - _missions.GetProgress(mission.missionId),
                 MissionTargetKind.UnlockEastYard => _eastUnlocked - _missions.GetProgress(mission.missionId),
                 MissionTargetKind.UnlockWestYard => _westUnlocked - _missions.GetProgress(mission.missionId),
+                MissionTargetKind.UnlockNorthYard => _northUnlocked - _missions.GetProgress(mission.missionId),
                 _ => 0,
             };
             if (amount <= 0) return;

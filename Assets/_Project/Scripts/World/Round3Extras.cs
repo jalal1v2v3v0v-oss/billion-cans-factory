@@ -65,7 +65,8 @@ namespace BillionCansFactory.World
             TryAward("ach_all_yards",
                 unlocks != null && unlocks.IsUnlocked("south_yard") &&
                 unlocks.IsUnlocked("east_yard") &&
-                unlocks.IsUnlocked("west_yard"), 750);
+                unlocks.IsUnlocked("west_yard") &&
+                unlocks.IsUnlocked("north_yard"), 750);
             TryAward("ach_rich", wallet.Balance >= 5000, 500);
         }
 
@@ -91,16 +92,16 @@ namespace BillionCansFactory.World
         private Transform _player;
         private Transform _arrow;
         private Vector3 _pile, _kiosk, _sorter;
-        private Vector3 _southGate, _eastGate, _westGate;
+        private Vector3 _southGate, _eastGate, _westGate, _northGate;
 
         public void Init(Transform player, Vector3 pile, Vector3 kiosk,
             Vector3 sorter, Vector3 southGate, Vector3 eastGate,
-            Vector3 westGate)
+            Vector3 westGate, Vector3 northGate)
         {
             _player = player;
             _pile = pile; _kiosk = kiosk; _sorter = sorter;
             _southGate = southGate; _eastGate = eastGate;
-            _westGate = westGate;
+            _westGate = westGate; _northGate = northGate;
             BuildArrow();
         }
 
@@ -148,6 +149,7 @@ namespace BillionCansFactory.World
                 MissionTargetKind.UnlockZone => _southGate,
                 MissionTargetKind.UnlockEastYard => _eastGate,
                 MissionTargetKind.UnlockWestYard => _westGate,
+                MissionTargetKind.UnlockNorthYard => _northGate,
                 _ => _kiosk, // sell / earn / buy / hire: the kiosk/shop
             };
             Vector3 to = target - _player.position;

@@ -15,14 +15,20 @@ namespace BillionCansFactory.Machines
     /// </summary>
     public class SorterMachine : MachineBase
     {
-        public override string InteractionLabel => "Feed cans into sorter";
+        public override string InteractionLabel =>
+            "Feed sorter / upgrade";
 
-        public override bool CanInteract(PlayerInventory inventory) =>
-            inventory != null && inventory.CarriedCount > 0;
+        // Always interactable (Batch E): with cans in the bag USE
+        // feeds the sorter; empty-handed it opens the upgrade panel.
+        public override bool CanInteract(PlayerInventory inventory) => true;
 
         public override void Interact(PlayerInventory inventory)
         {
-            if (inventory == null || inventory.CarriedCount <= 0) return;
+            if (inventory == null || inventory.CarriedCount <= 0)
+            {
+                base.Interact(inventory);
+                return;
+            }
             int deposited = 0;
 
             // Group by material so each batch is single-material (the

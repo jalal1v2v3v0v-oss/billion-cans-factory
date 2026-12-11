@@ -16,12 +16,20 @@ namespace BillionCansFactory.Machines
     /// </summary>
     public class PackerMachine : MachineBase
     {
-        public override string InteractionLabel => "Sell packed cans";
+        public override string InteractionLabel =>
+            "Sell packed / upgrade";
 
-        public override bool CanInteract(PlayerInventory inventory) => OutputCount > 0;
+        // Always interactable (Batch E): with packed output waiting
+        // USE sells it; otherwise it opens the upgrade panel.
+        public override bool CanInteract(PlayerInventory inventory) => true;
 
         public override void Interact(PlayerInventory inventory)
         {
+            if (OutputCount <= 0)
+            {
+                base.Interact(inventory);
+                return;
+            }
             var economy = ServiceRegistry.Get<EconomyService>();
             if (economy == null) return;
 

@@ -12,7 +12,8 @@ namespace BillionCansFactory.Progression
         FeedSorter, // cans fed into the sorter (Phase D)
         HireWorker, // workers hired (content batch)
         UnlockEastYard, // East Yard gate opened (content batch)
-        UnlockWestYard // West Yard gate opened (round 2)
+        UnlockWestYard, // West Yard gate opened (round 2)
+        UnlockNorthYard // North Yard gate opened (Batch E)
     }
 
     /// <summary>

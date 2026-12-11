@@ -46,6 +46,20 @@ namespace BillionCansFactory.Save
         public int operatorCount;
         public List<SaveMachineEntry> storageBatches = new List<SaveMachineEntry>();
 
+        // Batch E (additive; old saves load empty/zero): per-machine
+        // upgrade levels (upgradeId = machine id, entry list because
+        // JsonUtility skips Dictionary) and the company contract
+        // (state 0 none / 1 offered / 2 active; material -1 = packed/
+        // premium output contract; seconds left ticks in-game only).
+        public List<SaveUpgradeEntry> machineUpgradeEntries =
+            new List<SaveUpgradeEntry>();
+        public int contractState;
+        public int contractMaterial = -1;
+        public long contractTarget;
+        public long contractProgress;
+        public long contractReward;
+        public float contractSecondsLeft;
+
         // Player
         public float[] playerPosition = new float[3];
         public List<SaveCanEntry> carriedCans = new List<SaveCanEntry>();

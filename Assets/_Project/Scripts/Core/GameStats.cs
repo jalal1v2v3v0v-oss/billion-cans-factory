@@ -27,6 +27,11 @@ namespace BillionCansFactory.Core
         public static System.Action<long> OnProcessed;
         public static System.Action<long> OnEarned;
         public static System.Action<int, long, long> OnSold;
+        // Batch E company contracts also need the sold STATE
+        // (packed/premium output contracts): material, state, qty,
+        // coins. Invoked beside OnSold in EconomyService.SellBatch,
+        // so kiosk, packer and truck sales all count.
+        public static System.Action<int, int, long, long> OnSoldBatch;
 
         // Batch D: prestige (permanent +10% earnings per level,
         // stacking additively) and operator-worker count. Persisted
