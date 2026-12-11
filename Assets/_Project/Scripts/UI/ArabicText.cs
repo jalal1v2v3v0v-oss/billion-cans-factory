@@ -58,10 +58,21 @@ namespace BillionCansFactory.UI
             { '\u064A', new[] { 0xFEF1, 0xFEF2, 0xFEF3, 0xFEF4 } }, // ي
         };
 
-        /// <summary>Shape one logical Arabic string into visual (RTL) order.</summary>
+        /// <summary>Shape one logical Arabic string into visual (RTL)
+        /// order. Multi-line strings are shaped line by line: shaping
+        /// the whole block at once glued the newline into a token and
+        /// reversed it, swapping line order and flipping digits
+        /// (order card showed "03/0", user screenshot 2026-12-11).</summary>
         public static string Visual(string logical)
         {
             if (string.IsNullOrEmpty(logical)) return logical;
+            if (logical.IndexOf('\n') >= 0)
+            {
+                string[] lines = logical.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                    lines[i] = Visual(lines[i]);
+                return string.Join("\n", lines);
+            }
 
             // 1) Shape letters (presentation forms + lam-alef ligatures).
             var shaped = new StringBuilder(logical.Length);

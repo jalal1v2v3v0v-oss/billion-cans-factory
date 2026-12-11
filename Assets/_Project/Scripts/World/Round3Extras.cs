@@ -159,10 +159,14 @@ namespace BillionCansFactory.World
     }
 
     /// <summary>
-    /// Floating guide arrow (round 3): hovers over the player and
-    /// points at the current mission's target — pile, kiosk, sorter
-    /// or gate — hiding when the player arrives. Positions are fed
-    /// by GameplayBootstrap; the mission comes from MissionService.
+    /// Floating guide arrow (round 3): a small arrow held in front
+    /// of the player at eye level, yaw-only, pointing horizontally
+    /// at the current mission's target — pile, kiosk, sorter or
+    /// gate — hiding when the player arrives. (User screenshot
+    /// 2026-12-11: the old 1.2 m arrow at player+2.75 m sat over
+    /// the head and filled the screen pointing at the sky.)
+    /// Positions are fed by GameplayBootstrap; the mission comes
+    /// from MissionService.
     /// </summary>
     public class MissionArrow : MonoBehaviour
     {
@@ -190,15 +194,16 @@ namespace BillionCansFactory.World
         {
             _arrow = new GameObject("MissionArrow").transform;
             var gold = new Color(0.98f, 0.78f, 0.2f);
+            // ~0.5 m long overall, constant world scale.
             var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
             shaft.transform.SetParent(_arrow, false);
-            shaft.transform.localPosition = new Vector3(0f, 0f, -0.18f);
-            shaft.transform.localScale = new Vector3(0.16f, 0.16f, 0.55f);
+            shaft.transform.localPosition = new Vector3(0f, 0f, -0.11f);
+            shaft.transform.localScale = new Vector3(0.07f, 0.07f, 0.28f);
             var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             head.transform.SetParent(_arrow, false);
-            head.transform.localPosition = new Vector3(0f, 0f, 0.32f);
+            head.transform.localPosition = new Vector3(0f, 0f, 0.14f);
             head.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            head.transform.localScale = new Vector3(0.5f, 0.42f, 0.5f);
+            head.transform.localScale = new Vector3(0.22f, 0.14f, 0.22f);
             foreach (var part in new[] { shaft, head })
             {
                 var collider = part.GetComponent<Collider>();
@@ -235,12 +240,24 @@ namespace BillionCansFactory.World
             });
             Vector3 to = target - _player.position;
             to.y = 0f;
-            bool show = to.magnitude > 3.2f;
+            bool show = to.magnitude > 1.8f;
             _arrow.gameObject.SetActive(show);
             if (!show) return;
-            float bob = Mathf.Sin(Time.time * 2.6f) * 0.14f;
-            _arrow.position = _player.position + new Vector3(0f, 2.75f + bob, 0f);
-            _arrow.rotation = Quaternion.LookRotation(to.normalized);
+            // Held 1.35 m in front of the player's facing at about
+            // eye level, so it is always in view but never fills
+            // the screen; yaw-only rotation toward the target, so
+            // it can never pitch at the sky or ground.
+            Vector3 facing = _player.forward;
+            facing.y = 0f;
+            if (facing.sqrMagnitude < 0.001f) facing = Vector3.forward;
+            facing.Normalize();
+            float bob = Mathf.Sin(Time.time * 2.6f) * 0.05f;
+            // Player origin is at the feet, camera at +1.6 m.
+            _arrow.position = _player.position + facing * 1.35f
+                + new Vector3(0f, 1.8f + bob, 0f);
+            var wanted = Quaternion.LookRotation(to.normalized);
+            _arrow.rotation = Quaternion.Slerp(_arrow.rotation, wanted,
+                1f - Mathf.Exp(-8f * Time.deltaTime));
         }
     }
 }
