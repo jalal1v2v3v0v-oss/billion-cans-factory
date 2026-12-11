@@ -1070,6 +1070,10 @@ namespace BillionCansFactory.World
 
             _controller = playerGO.AddComponent<PlayerController>();
             _controller.SetSpawnPoint(playerStart);
+            // First-person interactive hands (batch 5): view-model
+            // arms on the camera, driven by existing events/state.
+            var hands = cameraGO.AddComponent<FirstPersonHands>();
+            hands.Init(_controller, input, _inventory);
             playerGO.AddComponent<PlayerInteractor>();
             var dropHandler = playerGO.AddComponent<PlayerDropHandler>();
             dropHandler.SetPile(pile);
