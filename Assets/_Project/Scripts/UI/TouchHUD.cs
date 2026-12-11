@@ -16,8 +16,10 @@ namespace BillionCansFactory.UI
     /// The complete touch HUD, built from code (Phase B). No Inspector
     /// wiring, no authored prefabs: GameplayBootstrap adds this component
     /// and it builds the Canvas, the virtual joystick (bottom-left), the
-    /// look-drag area (right side), the large action buttons (Interact /
-    /// Jump / Run-hold / Drop), the pause button, and all HUD texts.
+    /// look-drag area (right side), the contextual action buttons
+    /// (batch 4: USE near interactables, JUMP while moving, DROP while
+    /// carrying, auto-run at full joystick deflection), the pause
+    /// button, and all HUD texts.
     ///
     /// Buttons sit ABOVE the look area in the hierarchy, so a tap on a
     /// button never rotates the camera. The root panel carries a
@@ -48,22 +50,67 @@ namespace BillionCansFactory.UI
         private Text _goalText;
         private Text _missionText;
         private Text _machineText;
-        private Text _promptText;
         private Text _toastText;
         private Text _pauseLabel;
         private Text _pauseTextComponent;
         private Text _setText;
         private Text _shopText;
         private Text _moveLabel;
-        private Text _useText;
-        private Text _jumpText;
-        private Text _runText;
-        private Text _dropText;
+        private Text _useLabel;
+        private Text _jumpLabel;
+        private Text _dropLabel;
+        private Text _runBadgeLabel;
         private GameObject _pauseText;
-        private RectTransform _promptPill;
         private RectTransform _toastPill;
         private RectTransform _goalFill;
         private bool _paused;
+
+        // Contextual action buttons (batch 4, user design): USE appears
+        // only near an interactable with a context icon + label, DROP
+        // only while the bag is non-empty, JUMP only while moving, and
+        // RUN has no button — full joystick deflection auto-runs with
+        // a badge above the stick.
+        private enum ContextIcon { Hand, Coin, Gear, Lock }
+
+        private sealed class ContextButton
+        {
+            public GameObject GO;
+            public RectTransform Rect;
+            public CanvasGroup Group;
+            public Button Button;
+            public bool Shown;
+            public float Anim; // 0 hidden .. 1 fully shown
+
+            public void Tick(float dt)
+            {
+                float target = Shown ? 1f : 0f;
+                if (Mathf.Approximately(Anim, target) && !Shown)
+                {
+                    if (GO.activeSelf) GO.SetActive(false);
+                    return;
+                }
+                if (Shown && !GO.activeSelf) GO.SetActive(true);
+                Anim = Mathf.MoveTowards(Anim, target, dt / 0.16f);
+                float ease = 1f - (1f - Anim) * (1f - Anim);
+                float scale = Mathf.Lerp(0.55f, 1f, ease);
+                Rect.localScale = new Vector3(scale, scale, 1f);
+                Group.alpha = Anim;
+                Group.blocksRaycasts = Shown;
+                if (Button != null) Button.interactable = Shown && Anim > 0.6f;
+                if (!Shown && Anim <= 0.001f) GO.SetActive(false);
+            }
+        }
+
+        private ContextButton _useButton;
+        private ContextButton _jumpButton;
+        private ContextButton _dropButton;
+        private ContextButton _runBadge;
+        private RectTransform _useIconRoot;
+        private ContextIcon _useIconKind = ContextIcon.Hand;
+        private bool _useIconBuilt;
+        private string _currentPromptLabel;
+        private bool _autoRunning;
+        private float _runHoldTimer;
 
         private PlayerInteractor _interactor;
         private float _machinePollTimer;
@@ -79,10 +126,14 @@ namespace BillionCansFactory.UI
 
         private void Start() => RefreshLanguage();
 
-        /// <summary>Poll the targeted machine's status line and the goal progress (4x/second, not every frame).</summary>
+        /// <summary>Contextual buttons + auto-run every frame (cheap);
+        /// machine status and goal progress poll 4x/second.</summary>
         private void Update()
         {
-            _machinePollTimer += Time.unscaledDeltaTime;
+            float dt = Time.unscaledDeltaTime;
+            UpdateContextual(dt);
+
+            _machinePollTimer += dt;
             if (_machinePollTimer < 0.25f) return;
             _machinePollTimer = 0f;
             if (_machineText != null)
@@ -120,6 +171,7 @@ namespace BillionCansFactory.UI
 
         private void OnDisable()
         {
+            if (_autoRunning) SetAutoRun(false);
             GameEvents.OnBalanceChanged -= OnBalanceChanged;
             GameEvents.OnCarriedChanged -= OnCarriedChanged;
             GameEvents.OnTotalProcessedChanged -= OnTotalProcessedChanged;
@@ -137,13 +189,14 @@ namespace BillionCansFactory.UI
             if (_setText != null) _setText.text = Strings.Set;
             if (_shopText != null) _shopText.text = Strings.Shop;
             if (_moveLabel != null) _moveLabel.text = Strings.MoveLabel;
-            if (_useText != null) _useText.text = Strings.Use;
-            if (_jumpText != null) _jumpText.text = Strings.Jump;
-            if (_runText != null) _runText.text = Strings.Run;
-            if (_dropText != null) _dropText.text = Strings.Drop;
+            if (_jumpLabel != null) _jumpLabel.text = Strings.Jump;
+            if (_dropLabel != null) _dropLabel.text = Strings.Drop;
+            if (_runBadgeLabel != null) _runBadgeLabel.text = Strings.Run;
             RefreshAll();
             if (_interactor != null && _interactor.CurrentTarget != null)
-                OnPromptChanged(_interactor.CurrentTarget.InteractionLabel);
+                OnPromptChanged(_interactor.CurrentTarget.InteractionLabel, force: true);
+            else
+                OnPromptChanged(null, force: true);
         }
 
         public void SetInputReader(PlayerInputReader reader) => _inputReader = reader;
@@ -178,6 +231,7 @@ namespace BillionCansFactory.UI
         private void OnCarriedChanged(long carried, long capacity)
         {
             if (_carriedText != null) _carriedText.text = Strings.Bag(carried, capacity);
+            if (_dropButton != null) _dropButton.Shown = carried > 0;
         }
 
         private void OnTotalProcessedChanged(long total)
@@ -196,13 +250,91 @@ namespace BillionCansFactory.UI
                 progress, mission.targetAmount);
         }
 
-        private void OnPromptChanged(string text)
+        /// <summary>
+        /// The interaction prompt IS the USE button now (batch 4): the
+        /// interactor raises this every frame, so unchanged labels
+        /// early-out. Empty label hides the button; a label shows it
+        /// with the context icon + the translated prompt as its label.
+        /// </summary>
+        private void OnPromptChanged(string text) => OnPromptChanged(text, force: false);
+
+        private void OnPromptChanged(string text, bool force)
         {
-            if (_promptText == null || _promptPill == null) return;
-            _promptText.text = Strings.Prompt(text);
-            bool show = !string.IsNullOrEmpty(text);
-            _promptPill.gameObject.SetActive(show);
-            if (show) SizePill(_promptPill, _promptText, 58f);
+            if (_useButton == null) return;
+            if (!force && text == _currentPromptLabel) return;
+            _currentPromptLabel = text;
+            if (string.IsNullOrEmpty(text))
+            {
+                _useButton.Shown = false;
+                return;
+            }
+            ContextIcon kind = IconForLabel(text);
+            if (!_useIconBuilt || kind != _useIconKind)
+            {
+                _useIconKind = kind;
+                _useIconBuilt = true;
+                BuildContextIcon(_useIconRoot, kind);
+                UiStyle.SetRoundButtonColor(_useButton.GO, ColorForIcon(kind));
+            }
+            if (_useLabel != null) _useLabel.text = Strings.Prompt(text);
+            _useButton.Shown = true;
+        }
+
+        private static ContextIcon IconForLabel(string label)
+        {
+            if (label == "Sell cans" || label == "Sell packed cans")
+                return ContextIcon.Coin;
+            if (label == "Feed cans into sorter" || label.StartsWith("Check "))
+                return ContextIcon.Gear;
+            if (label.StartsWith("Unlock ") || label.EndsWith(" (open)"))
+                return ContextIcon.Lock;
+            return ContextIcon.Hand; // "Pick up can" + unknown fallback
+        }
+
+        private static Color ColorForIcon(ContextIcon kind) => kind switch
+        {
+            ContextIcon.Coin => new Color(0.72f, 0.52f, 0.1f, 0.95f),
+            ContextIcon.Gear => new Color(0.2f, 0.38f, 0.62f, 0.95f),
+            ContextIcon.Lock => new Color(0.72f, 0.4f, 0.12f, 0.95f),
+            _ => new Color(0.15f, 0.55f, 0.25f, 0.95f),
+        };
+
+        /// <summary>
+        /// Per-frame contextual logic: button pop animations, JUMP
+        /// visible while moving, auto-run at near-full joystick
+        /// deflection (sustained 0.15s, hysteresis 0.92/0.80 so it
+        /// never flickers) feeding the same SetRunHeld flag the old
+        /// Run button used, with the run badge above the stick.
+        /// </summary>
+        private void UpdateContextual(float dt)
+        {
+            float magnitude = (!_paused && Joystick != null)
+                ? Joystick.Value.magnitude : 0f;
+
+            if (_jumpButton != null) _jumpButton.Shown = magnitude > 0.15f;
+
+            if (!_autoRunning)
+            {
+                _runHoldTimer = magnitude > 0.92f ? _runHoldTimer + dt : 0f;
+                if (_runHoldTimer >= 0.15f) SetAutoRun(true);
+            }
+            else if (magnitude < 0.80f)
+            {
+                SetAutoRun(false);
+            }
+            if (_runBadge != null) _runBadge.Shown = _autoRunning;
+
+            _useButton?.Tick(dt);
+            _jumpButton?.Tick(dt);
+            _dropButton?.Tick(dt);
+            _runBadge?.Tick(dt);
+        }
+
+        private void SetAutoRun(bool running)
+        {
+            _autoRunning = running;
+            _runHoldTimer = 0f;
+            Reader?.SetRunHeld(running);
         }
 
         private void ShowToast(string message)
@@ -242,6 +374,7 @@ namespace BillionCansFactory.UI
             AudioManager.PlayClick();
             _paused = !_paused;
             Time.timeScale = _paused ? 0f : 1f;
+            if (_paused && _autoRunning) SetAutoRun(false);
             if (_pauseText != null) _pauseText.SetActive(_paused);
             if (_pauseLabel != null) _pauseLabel.text = _paused ? Strings.Resume : Strings.Pause;
             var reader = Reader;
@@ -398,9 +531,8 @@ namespace BillionCansFactory.UI
             _machineText = Label(root, "MachineText", 23, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -124f));
 
-            // Centre prompt + toast, each on a translucent pill.
-            _promptPill = Pill(root, "PromptPill", new Vector2(0f, -90f), 58f, out _promptText, 30);
-            _promptPill.gameObject.SetActive(false);
+            // Centre toast on a translucent pill. (The old prompt pill
+            // is gone: the prompt merged into the contextual USE button.)
             _toastPill = Pill(root, "ToastPill", new Vector2(0f, 120f), 54f, out _toastText, 27);
             _toastPill.gameObject.SetActive(false);
 
@@ -416,29 +548,62 @@ namespace BillionCansFactory.UI
             _pauseTextComponent.text = Strings.Paused;
             _pauseText.SetActive(false);
 
-            // Action buttons (bottom-right, above the look area).
+            // Contextual action buttons (batch 4): nothing shows until
+            // it is needed. USE (big, bottom-right) appears near an
+            // interactable with a context icon + prompt label; JUMP
+            // (small, semi-transparent) appears while moving; DROP
+            // appears while the bag is non-empty. RUN has no button:
+            // full joystick deflection auto-runs and lights the badge
+            // above the stick. All start hidden (scale/alpha pop-in).
             Vector2 br = new Vector2(1f, 0f);
-            var interact = ActionButton(root, "InteractButton", "USE", br,
-                new Vector2(210f, 110f), new Vector2(-130f, 95f),
-                new Color(0.15f, 0.55f, 0.25f, 0.9f),
+            _useButton = MakeContextButton(root, "InteractButton", br, 140f,
+                new Vector2(-115f, 130f), ColorForIcon(ContextIcon.Hand),
                 () => Reader?.OnInteractButton());
-            interact.GetComponentInChildren<Text>().fontSize = 34;
-            _useText = interact.GetComponentInChildren<Text>();
-            var jumpGO = ActionButton(root, "JumpButton", "Jump", br,
-                new Vector2(150f, 100f), new Vector2(-330f, 95f),
-                new Color(0.2f, 0.35f, 0.6f, 0.9f),
+            _useIconRoot = Rect(_useButton.GO.transform, "Icon",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            _useIconRoot.anchoredPosition = new Vector2(0f, 20f);
+            _useIconRoot.sizeDelta = new Vector2(84f, 84f);
+            _useLabel = Label(_useButton.GO.transform, "UseLabel", 23,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -42f));
+            _useLabel.fontStyle = FontStyle.Bold;
+
+            _jumpButton = MakeContextButton(root, "JumpButton", br, 92f,
+                new Vector2(-268f, 105f), new Color(0.2f, 0.35f, 0.6f, 0.72f),
                 () => Reader?.OnJumpButton());
-            _jumpText = jumpGO.GetComponentInChildren<Text>();
-            var run = ActionButton(root, "RunButton", "Run", br,
-                new Vector2(150f, 100f), new Vector2(-130f, 235f),
-                new Color(0.6f, 0.45f, 0.15f, 0.9f), null);
-            _runText = run.GetComponentInChildren<Text>();
-            AddHold(run, held => Reader?.SetRunHeld(held));
-            var dropGO = ActionButton(root, "DropButton", "Drop", br,
-                new Vector2(130f, 80f), new Vector2(-330f, 235f),
-                new Color(0.5f, 0.2f, 0.2f, 0.9f),
+            BuildJumpIcon(IconRoot(_jumpButton, 14f));
+            _jumpLabel = Label(_jumpButton.GO.transform, "JumpLabel", 20,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -28f));
+            _jumpLabel.text = Strings.Jump;
+
+            _dropButton = MakeContextButton(root, "DropButton", br, 92f,
+                new Vector2(-268f, 228f), new Color(0.55f, 0.22f, 0.2f, 0.9f),
                 () => Reader?.OnDropButton());
-            _dropText = dropGO.GetComponentInChildren<Text>();
+            BuildDropIcon(IconRoot(_dropButton, 14f));
+            _dropLabel = Label(_dropButton.GO.transform, "DropLabel", 20,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -28f));
+            _dropLabel.text = Strings.Drop;
+
+            // Run badge above the joystick (indicator only, no button).
+            var badgeGO = new GameObject("RunBadge");
+            badgeGO.transform.SetParent(root, false);
+            var badgeRect = badgeGO.AddComponent<RectTransform>();
+            badgeRect.anchorMin = Vector2.zero;
+            badgeRect.anchorMax = Vector2.zero;
+            badgeRect.anchoredPosition = new Vector2(150f, 352f);
+            badgeRect.sizeDelta = new Vector2(64f, 64f);
+            var badgeDisc = badgeGO.AddComponent<CircleGraphic>();
+            badgeDisc.color = new Color(0.85f, 0.55f, 0.12f, 0.92f);
+            badgeDisc.raycastTarget = false;
+            BuildRunIcon(Rect(badgeGO.transform, "Icon",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f)));
+            _runBadgeLabel = Label(badgeGO.transform, "RunLabel", 20,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -46f));
+            _runBadgeLabel.text = Strings.Run;
+            _runBadge = WrapContext(badgeGO, badgeRect, null);
 
             // Settings button (top-right, left of shop).
             var setGO = ActionButton(root, "SettingsButton", "Set", new Vector2(1f, 1f),
@@ -522,18 +687,164 @@ namespace BillionCansFactory.UI
             Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick) =>
             UiStyle.CreateButton(parent, _font, name, label, anchor, size, anchoredPos, color, onClick);
 
-        private static void AddHold(GameObject buttonGO, UnityAction<bool> onHold)
+        // ---------- Contextual buttons + icons (batch 4) ----------
+        // Icons are drawn from UI primitives only (discs, rects, glyphs):
+        // no sprites/textures, which do not render in the player.
+
+        private ContextButton MakeContextButton(Transform parent, string name,
+            Vector2 anchor, float diameter, Vector2 anchoredPos, Color color,
+            UnityAction onClick)
         {
-            var trigger = buttonGO.AddComponent<EventTrigger>();
-            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
-            down.callback.AddListener(_ => onHold?.Invoke(true));
-            trigger.triggers.Add(down);
-            var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
-            up.callback.AddListener(_ => onHold?.Invoke(false));
-            trigger.triggers.Add(up);
-            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            exit.callback.AddListener(_ => onHold?.Invoke(false));
-            trigger.triggers.Add(exit);
+            var go = UiStyle.CreateRoundButton(parent, name, anchor, diameter,
+                anchoredPos, color, onClick);
+            return WrapContext(go, go.GetComponent<RectTransform>(),
+                go.GetComponent<Button>());
+        }
+
+        private static ContextButton WrapContext(GameObject go, RectTransform rect,
+            Button button)
+        {
+            var group = go.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            go.SetActive(false);
+            return new ContextButton
+            {
+                GO = go,
+                Rect = rect,
+                Group = group,
+                Button = button,
+                Shown = false,
+                Anim = 0f,
+            };
+        }
+
+        private RectTransform IconRoot(ContextButton button, float yOffset)
+        {
+            var root = Rect(button.GO.transform, "Icon",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            root.anchoredPosition = new Vector2(0f, yOffset);
+            root.sizeDelta = new Vector2(64f, 64f);
+            return root;
+        }
+
+        private static void DiscAt(Transform parent, Vector2 pos, float diameter,
+            Color color) =>
+            UiStyle.Disc(parent, "Part", new Vector2(0.5f, 0.5f), pos, diameter, color);
+
+        private static void RectAt(Transform parent, Vector2 pos, Vector2 size,
+            Color color, float rotationZ = 0f)
+        {
+            var rect = UiStyle.Panel(parent, "Part", new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), pos, size, color);
+            if (rotationZ != 0f)
+                rect.localRotation = Quaternion.Euler(0f, 0f, rotationZ);
+        }
+
+        /// <summary>Rebuild the USE icon for a new context (only called
+        /// when the context kind actually changes).</summary>
+        private void BuildContextIcon(RectTransform root, ContextIcon kind)
+        {
+            if (root == null) return;
+            for (int i = root.childCount - 1; i >= 0; i--)
+                Destroy(root.GetChild(i).gameObject);
+
+            switch (kind)
+            {
+                case ContextIcon.Coin:
+                {
+                    DiscAt(root, Vector2.zero, 66f, UiStyle.CoinGold);
+                    DiscAt(root, Vector2.zero, 52f, UiStyle.CoinGoldLight);
+                    var glyph = Label(root, "CoinGlyph", 40, TextAnchor.MiddleCenter,
+                        new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
+                    glyph.text = "¢";
+                    glyph.color = new Color(0.45f, 0.3f, 0.05f, 1f);
+                    glyph.fontStyle = FontStyle.Bold;
+                    break;
+                }
+                case ContextIcon.Gear:
+                {
+                    var steel = new Color(0.78f, 0.84f, 0.9f, 1f);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float angle = i * 45f;
+                        float rad = angle * Mathf.Deg2Rad;
+                        RectAt(root,
+                            new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * 27f,
+                            new Vector2(13f, 18f), steel, angle - 90f);
+                    }
+                    DiscAt(root, Vector2.zero, 54f, steel);
+                    DiscAt(root, Vector2.zero, 24f, new Color(0.16f, 0.26f, 0.42f, 1f));
+                    DiscAt(root, Vector2.zero, 11f, steel);
+                    break;
+                }
+                case ContextIcon.Lock:
+                {
+                    var metal = new Color(0.82f, 0.85f, 0.88f, 1f);
+                    // Shackle: ring (disc punched by a face-coloured disc).
+                    DiscAt(root, new Vector2(0f, 16f), 42f, metal);
+                    DiscAt(root, new Vector2(0f, 16f), 27f,
+                        ColorForIcon(ContextIcon.Lock));
+                    // Body + keyhole.
+                    RectAt(root, new Vector2(0f, -13f), new Vector2(54f, 42f),
+                        new Color(0.98f, 0.78f, 0.3f, 1f));
+                    DiscAt(root, new Vector2(0f, -7f), 12f,
+                        new Color(0.35f, 0.22f, 0.05f, 1f));
+                    RectAt(root, new Vector2(0f, -17f), new Vector2(7f, 14f),
+                        new Color(0.35f, 0.22f, 0.05f, 1f));
+                    break;
+                }
+                default: // Hand
+                {
+                    var skin = new Color(1f, 0.8f, 0.6f, 1f);
+                    var shade = new Color(0.85f, 0.62f, 0.42f, 1f);
+                    // Fingers (varied heights) behind the palm.
+                    RectAt(root, new Vector2(-19f, 14f), new Vector2(10f, 26f), shade);
+                    RectAt(root, new Vector2(-6.5f, 18f), new Vector2(10f, 34f), skin);
+                    RectAt(root, new Vector2(6.5f, 17f), new Vector2(10f, 32f), skin);
+                    RectAt(root, new Vector2(19f, 13f), new Vector2(10f, 24f), shade);
+                    // Thumb angled off the left side.
+                    RectAt(root, new Vector2(-27f, -4f), new Vector2(10f, 26f), skin, 38f);
+                    // Palm.
+                    DiscAt(root, new Vector2(0f, -10f), 50f, skin);
+                    RectAt(root, new Vector2(0f, -24f), new Vector2(38f, 18f), skin);
+                    break;
+                }
+            }
+        }
+
+        private static void BuildJumpIcon(RectTransform root)
+        {
+            // Two white chevrons pointing up.
+            for (int row = 0; row < 2; row++)
+            {
+                float y = 8f - row * 18f;
+                var c = new Color(1f, 1f, 1f, row == 0 ? 1f : 0.55f);
+                RectAt(root, new Vector2(-11f, y), new Vector2(26f, 8f), c, 38f);
+                RectAt(root, new Vector2(11f, y), new Vector2(26f, 8f), c, -38f);
+            }
+        }
+
+        private static void BuildDropIcon(RectTransform root)
+        {
+            var c = Color.white;
+            RectAt(root, new Vector2(0f, 12f), new Vector2(11f, 26f), c); // shaft
+            RectAt(root, new Vector2(-10f, -4f), new Vector2(24f, 8f), c, -42f);
+            RectAt(root, new Vector2(10f, -4f), new Vector2(24f, 8f), c, 42f);
+            // Tray the can drops into.
+            RectAt(root, new Vector2(0f, -20f), new Vector2(46f, 7f), c);
+            RectAt(root, new Vector2(-20f, -13f), new Vector2(7f, 16f), c);
+            RectAt(root, new Vector2(20f, -13f), new Vector2(7f, 16f), c);
+        }
+
+        private static void BuildRunIcon(RectTransform root)
+        {
+            // Three speed lines + a forward chevron.
+            var c = Color.white;
+            RectAt(root, new Vector2(-8f, 13f), new Vector2(30f, 7f), c);
+            RectAt(root, new Vector2(-12f, 0f), new Vector2(38f, 7f), c);
+            RectAt(root, new Vector2(-8f, -13f), new Vector2(30f, 7f), c);
+            RectAt(root, new Vector2(14f, 6f), new Vector2(20f, 7f), c, -42f);
+            RectAt(root, new Vector2(14f, -6f), new Vector2(20f, 7f), c, 42f);
         }
     }
 }

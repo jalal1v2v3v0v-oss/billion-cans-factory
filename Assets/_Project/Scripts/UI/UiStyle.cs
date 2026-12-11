@@ -161,6 +161,77 @@ namespace BillionCansFactory.UI
             if (faceImage != null) faceImage.color = color;
         }
 
+        /// <summary>
+        /// Round two-tone button (batch 4 contextual actions): darker
+        /// base disc (the raycast target) + lighter face disc raised
+        /// 5px + soft shine disc. Icon and label are added by the
+        /// caller as children; SetRoundButtonColor recolours in place
+        /// when the context changes.
+        /// </summary>
+        public static GameObject CreateRoundButton(Transform parent, string name,
+            Vector2 anchor, float diameter, Vector2 anchoredPos, Color color,
+            UnityAction onClick)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.sizeDelta = new Vector2(diameter, diameter);
+            rect.anchoredPosition = anchoredPos;
+
+            var baseDisc = go.AddComponent<CircleGraphic>();
+            baseDisc.name = "Base";
+            baseDisc.color = Shade(color, 0.5f);
+
+            var faceGO = new GameObject("Face");
+            faceGO.transform.SetParent(go.transform, false);
+            var faceRect = faceGO.AddComponent<RectTransform>();
+            faceRect.anchorMin = new Vector2(0.5f, 0.5f);
+            faceRect.anchorMax = new Vector2(0.5f, 0.5f);
+            faceRect.sizeDelta = new Vector2(diameter - 12f, diameter - 12f);
+            faceRect.anchoredPosition = new Vector2(0f, 5f);
+            var faceDisc = faceGO.AddComponent<CircleGraphic>();
+            faceDisc.color = color;
+            faceDisc.raycastTarget = false;
+
+            var shineGO = new GameObject("Shine");
+            shineGO.transform.SetParent(faceGO.transform, false);
+            var shineRect = shineGO.AddComponent<RectTransform>();
+            shineRect.anchorMin = new Vector2(0.5f, 0.5f);
+            shineRect.anchorMax = new Vector2(0.5f, 0.5f);
+            shineRect.sizeDelta = new Vector2(diameter * 0.52f, diameter * 0.52f);
+            shineRect.anchoredPosition = new Vector2(0f, diameter * 0.2f);
+            var shine = shineGO.AddComponent<CircleGraphic>();
+            shine.color = new Color(1f, 1f, 1f, 0.14f);
+            shine.raycastTarget = false;
+
+            var button = go.AddComponent<Button>();
+            button.targetGraphic = faceDisc;
+            button.transition = Selectable.Transition.ColorTint;
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1f);
+            colors.pressedColor = new Color(0.68f, 0.68f, 0.68f, 1f);
+            colors.selectedColor = Color.white;
+            colors.disabledColor = new Color(1f, 1f, 1f, 1f);
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+            if (onClick != null) button.onClick.AddListener(onClick);
+            return go;
+        }
+
+        /// <summary>Recolour a round button's base + face discs.</summary>
+        public static void SetRoundButtonColor(GameObject buttonGO, Color color)
+        {
+            if (buttonGO == null) return;
+            var baseDisc = buttonGO.GetComponent<CircleGraphic>();
+            if (baseDisc != null) baseDisc.color = Shade(color, 0.5f);
+            var face = buttonGO.transform.Find("Face");
+            var faceDisc = face != null ? face.GetComponent<CircleGraphic>() : null;
+            if (faceDisc != null) faceDisc.color = color;
+        }
+
         private static Color Shade(Color color, float factor) =>
             new Color(color.r * factor, color.g * factor, color.b * factor, color.a);
     }
