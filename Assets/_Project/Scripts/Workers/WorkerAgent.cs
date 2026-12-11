@@ -25,22 +25,37 @@ namespace BillionCansFactory.Workers
     /// </summary>
     public class WorkerAgent : MonoBehaviour
     {
-        public const int CarryCapacity = 5; // one sorter batch
+        public const int BaseCarryCapacity = 5; // one sorter batch
+        public const int MaxCarryCapacity = 15; // with Worker Bags Lv5
+
+        /// <summary>One pile the crew can serve (round 2: every
+        /// unlocked yard, not just the main pile). ZoneId empty =
+        /// always open (main pile).</summary>
+        public struct Route
+        {
+            public CanWorldSpawner Pile;
+            public string ZoneId;
+            public Vector3 Stand;
+            public Vector3 Mid;
+        }
 
         private enum State { ToPile, Loading, ToSorter, Depositing, Waiting }
 
+        private Route[] _routes;
+        private int _routeIndex;
         private CanWorldSpawner _pile;
         private SorterMachine _sorter;
         private Vector3 _pileStand;
         private Vector3 _midPoint;
         private Vector3 _sorterStand;
         private float _speedMultiplier = 1f;
+        private int _carryCapacity = BaseCarryCapacity;
 
         private State _state = State.ToPile;
         private bool _viaMid = true;
         private float _timer;
         private readonly CanInstanceData[] _carried =
-            new CanInstanceData[CarryCapacity];
+            new CanInstanceData[MaxCarryCapacity];
         private int _carriedCount;
         private int _fedThisTrip;
 
@@ -59,20 +74,49 @@ namespace BillionCansFactory.Workers
         public bool IsCarrying => _carriedCount > 0;
         public int CarriedCount => _carriedCount;
 
-        public void Setup(CanWorldSpawner pile, SorterMachine sorter,
-            Vector3 pileStand, Vector3 midPoint, Vector3 sorterStand,
-            Color shirt, Color cap)
+        public void Setup(Route[] routes, SorterMachine sorter,
+            Vector3 sorterStand, Color shirt, Color cap, int routeOffset)
         {
-            _pile = pile;
+            _routes = routes;
+            _routeIndex = routeOffset;
             _sorter = sorter;
-            _pileStand = pileStand;
-            _midPoint = midPoint;
             _sorterStand = sorterStand;
             transform.position = sorterStand;
             BuildVisual(shirt, cap);
+            PickNextRoute();
             _state = State.ToPile;
             _viaMid = true;
         }
+
+        /// <summary>Choose the next unlocked pile in rotation, so the
+        /// crew spreads over every open yard. Locked yards are
+        /// skipped until their gate opens.</summary>
+        private void PickNextRoute()
+        {
+            if (_routes == null || _routes.Length == 0) return;
+            var unlocks = ServiceRegistry.Get<Progression.UnlockService>();
+            for (int i = 0; i < _routes.Length; i++)
+            {
+                _routeIndex = (_routeIndex + 1) % _routes.Length;
+                var route = _routes[_routeIndex];
+                if (route.Pile == null) continue;
+                if (!string.IsNullOrEmpty(route.ZoneId) &&
+                    unlocks != null && !unlocks.IsUnlocked(route.ZoneId))
+                    continue;
+                _pile = route.Pile;
+                _pileStand = route.Stand;
+                _midPoint = route.Mid;
+                return;
+            }
+            // Everything locked except main: fall back to route 0.
+            _pile = _routes[0].Pile;
+            _pileStand = _routes[0].Stand;
+            _midPoint = _routes[0].Mid;
+        }
+
+        /// <summary>Worker Bags upgrade: cans per trip.</summary>
+        public void SetCarryCapacity(int capacity) =>
+            _carryCapacity = Mathf.Clamp(capacity, 1, MaxCarryCapacity);
 
         public void SetSpeedMultiplier(float multiplier) =>
             _speedMultiplier = Mathf.Max(0.1f, multiplier);
@@ -100,7 +144,7 @@ namespace BillionCansFactory.Workers
                     if (_timer <= 0f)
                     {
                         _carriedCount = _pile != null
-                            ? _pile.TryCollectForWorker(CarryCapacity, _carried)
+                            ? _pile.TryCollectForWorker(_carryCapacity, _carried)
                             : 0;
                         if (_carriedCount > 0)
                         {
@@ -131,6 +175,7 @@ namespace BillionCansFactory.Workers
                     _timer -= dt;
                     if (_timer <= 0f && TryDeposit())
                     {
+                        PickNextRoute();
                         _state = State.ToPile;
                         _viaMid = true;
                     }

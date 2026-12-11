@@ -49,6 +49,7 @@ namespace BillionCansFactory.Progression
         private long _zonesUnlocked;
         private long _workersHired;
         private long _eastUnlocked;
+        private long _westUnlocked;
         private long _lastBalance;
         private bool _victoryRaised;
 
@@ -132,6 +133,8 @@ namespace BillionCansFactory.Progression
                 ?.GetLevelById("hire_worker") ?? 0;
             _eastUnlocked = (ServiceRegistry.Get<UnlockService>()
                 ?.IsUnlocked("east_yard") ?? false) ? 1 : 0;
+            _westUnlocked = (ServiceRegistry.Get<UnlockService>()
+                ?.IsUnlocked("west_yard") ?? false) ? 1 : 0;
         }
 
         private void BuildChain()
@@ -157,7 +160,13 @@ namespace BillionCansFactory.Progression
             _chain.Add(CreateMission("hire_worker", "Hire a worker", "Hire a worker in the shop.",
                 MissionTargetKind.HireWorker, 1, 150, "unlock_east"));
             _chain.Add(CreateMission("unlock_east", "Open the East Yard", "Unlock the East Yard gate.",
-                MissionTargetKind.UnlockEastYard, 1, 300, ""));
+                MissionTargetKind.UnlockEastYard, 1, 300, "process_500"));
+            _chain.Add(CreateMission("process_500", "Process 500 cans", "Process 500 cans through the line.",
+                MissionTargetKind.ProcessCans, 500, 400, "earn_5000"));
+            _chain.Add(CreateMission("earn_5000", "Earn 5000 coins", "Earn 5000 coins in total.",
+                MissionTargetKind.EarnMoney, 5000, 500, "unlock_west"));
+            _chain.Add(CreateMission("unlock_west", "Open the West Yard", "Unlock the West Yard gate.",
+                MissionTargetKind.UnlockWestYard, 1, 600, ""));
         }
 
         private static MissionDefinition CreateMission(string id, string name, string desc,
@@ -230,6 +239,7 @@ namespace BillionCansFactory.Progression
         {
             _zonesUnlocked++;
             if (zoneId == "east_yard") _eastUnlocked = 1;
+            if (zoneId == "west_yard") _westUnlocked = 1;
             FeedActiveMission();
         }
 
@@ -255,6 +265,7 @@ namespace BillionCansFactory.Progression
                 MissionTargetKind.UnlockZone => _zonesUnlocked - _missions.GetProgress(mission.missionId),
                 MissionTargetKind.HireWorker => _workersHired - _missions.GetProgress(mission.missionId),
                 MissionTargetKind.UnlockEastYard => _eastUnlocked - _missions.GetProgress(mission.missionId),
+                MissionTargetKind.UnlockWestYard => _westUnlocked - _missions.GetProgress(mission.missionId),
                 _ => 0,
             };
             if (amount <= 0) return;

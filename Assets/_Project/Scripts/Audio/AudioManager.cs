@@ -88,6 +88,36 @@ namespace BillionCansFactory.Audio
         public static void PlayUnlock() => Play("unlock", 0.1f, 0.95f);
         public static void PlayVictory() => Play("victory", 0.1f, 1f);
         public static void PlayMachineDone() => Play("machine", 0.3f, 0.45f);
+        public static void PlayFootstep(bool running) =>
+            Play("footstep", 0.18f, running ? 0.32f : 0.22f);
+
+        /// <summary>Looping factory hum for the spatial ambience
+        /// source by the line (round 2). Generated once, cached.</summary>
+        public static AudioClip MachineHumClip =>
+            Instance != null ? Instance.GetOrBuildHum() : null;
+
+        private AudioClip _humClip;
+        private AudioClip GetOrBuildHum()
+        {
+            if (_humClip != null) return _humClip;
+            // 2 s seamless loop: low motor hum + soft belt whir.
+            // Frequencies are whole cycles per loop so it wraps clean.
+            _humClip = Render(2f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = i / (float)SampleRate;
+                    float w = 2f * Mathf.PI;
+                    d[i] = 0.16f * Mathf.Sin(w * 55f * t)
+                         + 0.10f * Mathf.Sin(w * 110f * t)
+                         + 0.05f * Mathf.Sin(w * 165f * t)
+                         + 0.03f * Mathf.Sin(w * 220f * t)
+                             * (0.6f + 0.4f * Mathf.Sin(w * 2f * t));
+                }
+            });
+            _humClip.name = "machine_hum";
+            return _humClip;
+        }
 
         private static void Play(string name, float minIntervalSeconds, float volume)
         {
@@ -170,6 +200,12 @@ namespace BillionCansFactory.Audio
                 // Final warm chord.
                 foreach (float f in new[] { 523.25f, 659.25f, 783.99f, 1046.5f })
                     AddTone(d, 1.0f, f, 0.7f, 0.13f, new[] { 1f, 0.25f }, 3.5f);
+            });
+            _clips["footstep"] = Render(0.14f, d =>
+            {
+                // Soft gravel step: lowpassed-feeling noise thump.
+                AddNoise(d, 0f, 0.09f, 0.5f, 26f, 4242);
+                AddTone(d, 0f, 82f, 0.1f, 0.28f, new[] { 1f, 0.4f }, 22f);
             });
             _clips["machine"] = Render(0.65f, d =>
             {

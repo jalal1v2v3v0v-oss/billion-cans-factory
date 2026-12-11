@@ -105,6 +105,11 @@ namespace BillionCansFactory.Economy
                 case UpgradeKind.WorkerSpeed:
                     _workers?.SetSpeedMultiplier(1f + level * def.effectPerLevel);
                     break;
+                case UpgradeKind.WorkerCarry:
+                    _workers?.SetCarryCapacity(
+                        Workers.WorkerAgent.BaseCarryCapacity +
+                        (int)(level * def.effectPerLevel));
+                    break;
             }
         }
 
@@ -118,6 +123,7 @@ namespace BillionCansFactory.Economy
             _catalog.Add(CreateDefinition("sell_price", "Better Prices", UpgradeKind.SellPrice, 5, 150, 0.1f));
             _catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 3, 250, 1f));
             _catalog.Add(CreateDefinition("worker_speed", "Worker Speed", UpgradeKind.WorkerSpeed, 5, 120, 0.15f));
+            _catalog.Add(CreateDefinition("worker_carry", "Worker Bags", UpgradeKind.WorkerCarry, 5, 150, 2f));
         }
 
         private static UpgradeDefinition CreateDefinition(string id, string name, UpgradeKind kind,

@@ -1,3 +1,4 @@
+using BillionCansFactory.Audio;
 using UnityEngine;
 
 namespace BillionCansFactory.Player
@@ -21,6 +22,7 @@ namespace BillionCansFactory.Player
         private CharacterController _controller;
         private PlayerInputReader _input;
         private Vector3 _velocity;
+        private float _stepDistance;
         private bool _movementEnabled = true;
         private Vector3 _spawnPoint = new Vector3(0f, 1f, 6f);
 
@@ -77,6 +79,21 @@ namespace BillionCansFactory.Player
 
             Vector3 direction = transform.right * move.x + transform.forward * move.y;
             _controller.Move(direction * (speed * dt));
+
+            // Footsteps (round 2): one soft step per stride length
+            // while grounded and actually moving.
+            float planarSpeed = direction.magnitude * speed;
+            if (IsGrounded && planarSpeed > 0.6f)
+            {
+                _stepDistance += planarSpeed * dt;
+                float stride = IsRunning ? 2.6f : 1.9f;
+                if (_stepDistance >= stride)
+                {
+                    _stepDistance = 0f;
+                    AudioManager.PlayFootstep(IsRunning);
+                }
+            }
+            else _stepDistance = 0f;
 
             if (IsGrounded && _velocity.y < 0f) _velocity.y = -2f;
             if (_input.JumpPressed && IsGrounded)

@@ -35,12 +35,23 @@ namespace BillionCansFactory.Workers
 
         private readonly WorkerAgent[] _agents = new WorkerAgent[MaxWorkers];
         private CanWorldSpawner _pile;
+        private CanWorldSpawner _southPile;
+        private CanWorldSpawner _eastPile;
+        private CanWorldSpawner _westPile;
         private SorterMachine _sorter;
         private float _speedMultiplier = 1f;
+        private int _carryCapacity = WorkerAgent.BaseCarryCapacity;
 
-        public void Bind(CanWorldSpawner pile, SorterMachine sorter)
+        /// <summary>Round 2: the crew serves every yard pile; locked
+        /// yards are skipped by the agents until opened.</summary>
+        public void Bind(CanWorldSpawner pile, CanWorldSpawner southPile,
+            CanWorldSpawner eastPile, CanWorldSpawner westPile,
+            SorterMachine sorter)
         {
             _pile = pile;
+            _southPile = southPile;
+            _eastPile = eastPile;
+            _westPile = westPile;
             _sorter = sorter;
         }
 
@@ -80,6 +91,14 @@ namespace BillionCansFactory.Workers
             }
         }
 
+        /// <summary>Worker Bags upgrade: cans carried per trip.</summary>
+        public void SetCarryCapacity(int capacity)
+        {
+            _carryCapacity = capacity;
+            foreach (var agent in _agents)
+                if (agent != null) agent.SetCarryCapacity(capacity);
+        }
+
         /// <summary>worker_speed upgrade: 1 + 15% per level.</summary>
         public void SetSpeedMultiplier(float multiplier)
         {
@@ -94,20 +113,48 @@ namespace BillionCansFactory.Workers
                 return;
 
             float lane = (index - 1) * 0.95f;
-            Vector3 pilePos = _pile.transform.position;
             Vector3 sorterPos = _sorter.transform.position;
-            // East edge of the mound, clear of its slope; mid waypoint
-            // east of the pile; deposit spot in front of the sorter.
-            Vector3 pileStand = pilePos + new Vector3(4.7f, 0f, 1.5f + lane);
-            Vector3 midPoint = new Vector3(-1.5f + lane * 0.6f, 0f, -6.4f);
             Vector3 sorterStand = sorterPos + new Vector3(lane, 0f, 1.9f);
+
+            // One route per pile; stands sit clear of each mound and
+            // mids keep the walk on open ground. Lane offsets stop
+            // the crew walking through each other.
+            var routes = new[]
+            {
+                new WorkerAgent.Route
+                {
+                    Pile = _pile, ZoneId = "",
+                    Stand = _pile.transform.position +
+                        new Vector3(4.7f, 0f, 1.5f + lane),
+                    Mid = new Vector3(-1.5f + lane * 0.6f, 0f, -6.4f),
+                },
+                new WorkerAgent.Route
+                {
+                    Pile = _southPile, ZoneId = "south_yard",
+                    Stand = new Vector3(5.6f, 0f, 7.2f + lane),
+                    Mid = new Vector3(2.5f + lane * 0.6f, 0f, 0.5f),
+                },
+                new WorkerAgent.Route
+                {
+                    Pile = _eastPile, ZoneId = "east_yard",
+                    Stand = new Vector3(7.4f, 0f, 0.5f + lane),
+                    Mid = new Vector3(3f + lane * 0.6f, 0f, -3.2f),
+                },
+                new WorkerAgent.Route
+                {
+                    Pile = _westPile, ZoneId = "west_yard",
+                    Stand = new Vector3(-8.8f, 0f, 6.2f + lane),
+                    Mid = new Vector3(-4f + lane * 0.6f, 0f, -0.5f),
+                },
+            };
 
             var go = new GameObject("Worker" + (index + 1));
             go.transform.SetParent(transform, false);
             var agent = go.AddComponent<WorkerAgent>();
-            agent.Setup(_pile, _sorter, pileStand, midPoint, sorterStand,
-                Shirts[index], Caps[index]);
+            agent.Setup(routes, _sorter, sorterStand,
+                Shirts[index], Caps[index], index);
             agent.SetSpeedMultiplier(_speedMultiplier);
+            agent.SetCarryCapacity(_carryCapacity);
             _agents[index] = agent;
         }
     }

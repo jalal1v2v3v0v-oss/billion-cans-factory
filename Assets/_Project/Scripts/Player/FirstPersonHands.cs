@@ -35,9 +35,11 @@ namespace BillionCansFactory.Player
         // Rest pose in camera space (+Z forward). Camera near plane is
         // the default 0.3, so wrists sit ~0.5 m out: no clipping, and
         // hands stay clear of the centre raycast view.
-        private static readonly Vector3 LeftRest = new Vector3(-0.23f, -0.27f, 0.52f);
-        private static readonly Vector3 RightRest = new Vector3(0.23f, -0.27f, 0.52f);
-        private static readonly Vector3 LeftCarry = new Vector3(-0.17f, -0.19f, 0.5f);
+        // Round 2: a touch smaller, lower and farther after the
+        // build #21 phone video (arms read large on screen).
+        private static readonly Vector3 LeftRest = new Vector3(-0.21f, -0.31f, 0.56f);
+        private static readonly Vector3 RightRest = new Vector3(0.21f, -0.31f, 0.56f);
+        private static readonly Vector3 LeftCarry = new Vector3(-0.16f, -0.22f, 0.54f);
 
         private PlayerController _controller;
         private PlayerInputReader _input;
@@ -117,6 +119,7 @@ namespace BillionCansFactory.Player
         {
             _rig = new GameObject("HandsRig").transform;
             _rig.SetParent(_cameraTransform, false);
+            _rig.localScale = Vector3.one * 0.85f; // round 2: smaller
 
             _leftArm = BuildArm("LeftArm", -1f, out _leftHand, out _leftFingers);
             _rightArm = BuildArm("RightArm", 1f, out _rightHand, out _rightFingers);
@@ -325,7 +328,7 @@ namespace BillionCansFactory.Player
 
             // Spring-damper toward rest (stiffness 90, damping 13:
             // slightly under-damped, visible overshoot, settles fast).
-            Vector3 springForce = -_springOffset * 90f - _springVelocity * 13f;
+            Vector3 springForce = -_springOffset * 110f - _springVelocity * 17f;
             _springVelocity += springForce * dt;
             _springOffset += _springVelocity * dt;
             _springOffset = Vector3.ClampMagnitude(_springOffset, 0.09f);

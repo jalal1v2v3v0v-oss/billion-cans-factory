@@ -39,11 +39,16 @@ namespace BillionCansFactory.Economy
                 CanMaterial.Aluminum => 2,
                 CanMaterial.Glass => 1,
                 CanMaterial.Plastic => 1,
-                _ => 0,
+                _ => 1, // Mixed: sells cheap instead of staying stuck
             };
             if (state == CanState.Packed) basePrice += 1;
             if (state == CanState.Crushed) basePrice += 0; // crushed adds value only when packed
-            return (long)(basePrice * UnityEngine.Mathf.Clamp01(quality) * SellPriceMultiplier);
+            // Round-2 improvement: every non-rejected can sells for at
+            // least 1 coin. Before, a dirty glass/plastic/mixed can
+            // floored to 0 and stayed in the bag forever ("needs
+            // sorting first") — pure friction in the early game.
+            long price = (long)(basePrice * UnityEngine.Mathf.Clamp01(quality) * SellPriceMultiplier);
+            return System.Math.Max(1, price);
         }
 
         public long GetBatchPrice(ProcessingBatch batch) =>

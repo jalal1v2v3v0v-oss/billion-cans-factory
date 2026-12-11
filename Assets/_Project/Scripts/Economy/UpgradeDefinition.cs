@@ -12,7 +12,8 @@ namespace BillionCansFactory.Economy
         SellPrice,
         StorageCapacity,
         WorkerCount,
-        WorkerSpeed
+        WorkerSpeed,
+        WorkerCarry
     }
 
     /// <summary>

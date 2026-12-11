@@ -64,6 +64,9 @@ namespace BillionCansFactory.UI
             "earn_1000" => Arabic ? "اربح 1000 عملة" : "Earn 1000 coins",
             "hire_worker" => Arabic ? "وظّف عاملاً" : "Hire a worker",
             "unlock_east" => Arabic ? "افتح الساحة الشرقية" : "Open the East Yard",
+            "process_500" => Arabic ? "عالج 500 علبة" : "Process 500 cans",
+            "earn_5000" => Arabic ? "اربح 5000 عملة" : "Earn 5000 coins",
+            "unlock_west" => Arabic ? "افتح الساحة الغربية" : "Open the West Yard",
             _ => missionId,
         };
 
@@ -114,6 +117,7 @@ namespace BillionCansFactory.UI
         {
             "south_yard" => Arabic ? "الساحة الجنوبية" : "South Yard",
             "east_yard" => Arabic ? "الساحة الشرقية" : "East Yard",
+            "west_yard" => Arabic ? "الساحة الغربية" : "West Yard",
             _ => zoneId,
         };
 
@@ -121,6 +125,7 @@ namespace BillionCansFactory.UI
         {
             "South Yard" => "الساحة الجنوبية",
             "East Yard" => "الساحة الشرقية",
+            "West Yard" => "الساحة الغربية",
             _ => englishName,
         };
 
@@ -167,6 +172,7 @@ namespace BillionCansFactory.UI
             "sell_price" => Arabic ? "أسعار أفضل" : "Better Prices",
             "hire_worker" => Arabic ? "توظيف عامل" : "Hire Worker",
             "worker_speed" => Arabic ? "سرعة العمال" : "Worker Speed",
+            "worker_carry" => Arabic ? "حقائب العمال" : "Worker Bags",
             _ => upgradeId,
         };
 
@@ -188,6 +194,8 @@ namespace BillionCansFactory.UI
                 "+1 عامل ينقل العلب إلى الفرازة"),
             UpgradeKind.WorkerSpeed => T($"+{def.effectPerLevel * 100f:F0}% worker speed / level",
                 $"+{def.effectPerLevel * 100f:F0}% سرعة العمال / مستوى"),
+            UpgradeKind.WorkerCarry => T($"+{(int)def.effectPerLevel} cans per worker trip",
+                $"+{(int)def.effectPerLevel} علبة في كل رحلة عامل"),
             _ => string.Empty,
         };
 
@@ -209,6 +217,11 @@ namespace BillionCansFactory.UI
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>
             T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");
+        /// <summary>Offline earnings toast (round 2).</summary>
+        public static string OfflineEarnings(long coins) =>
+            T($"Your workers earned {coins} coins while you were away!",
+                $"ربح عمالك {coins} عملة أثناء غيابك!");
+
         public static string MissionComplete(string localizedName, long reward) =>
             T($"Mission complete: {localizedName}! +{reward} coins.",
                 $"اكتملت المهمة: {localizedName}! +{reward} عملة.");
@@ -242,10 +255,14 @@ namespace BillionCansFactory.UI
                 return ArabicText.Display(
                     $"بعت {m.Groups[1].Value} علبة مقابل {m.Groups[2].Value} عملة.", true);
             if ((m = Regex.Match(english,
-                    @"^(South|East) Yard needs (.+)\.$")).Success)
+                    @"^(South|East|West) Yard needs (.+)\.$")).Success)
             {
-                string zone = m.Groups[1].Value == "East"
-                    ? "الساحة الشرقية" : "الساحة الجنوبية";
+                string zone = m.Groups[1].Value switch
+                {
+                    "East" => "الساحة الشرقية",
+                    "West" => "الساحة الغربية",
+                    _ => "الساحة الجنوبية",
+                };
                 string need = m.Groups[2].Value
                     .Replace("more processed cans", "علبة معالجة إضافية")
                     .Replace("more coins", "عملة إضافية")
@@ -281,6 +298,7 @@ namespace BillionCansFactory.UI
                 "Not enough coins." => ArabicText.Display("لا تملك عملات كافية.", true),
                 "South Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الجنوبية! كومة أغنى بانتظارك.", true),
                 "East Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الشرقية! كومة أغنى بانتظارك.", true),
+                "West Yard unlocked! A richer pile awaits." => ArabicText.Display("تم فتح الساحة الغربية! كومة أغنى بانتظارك.", true),
                 "Sorter input is full." => ArabicText.Display("مدخل الفرازة ممتلئ.", true),
                 "No packed cans yet — the line is still working." => ArabicText.Display("لا علب معبأة بعد — الخط ما زال يعمل.", true),
                 "Nothing sellable in your bag." => ArabicText.Display("لا شيء قابل للبيع في حقيبتك.", true),

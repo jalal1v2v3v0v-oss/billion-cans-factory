@@ -53,7 +53,13 @@ namespace BillionCansFactory.World
         private SettingsPanel _settingsPanel;
         private ZoneGate _southGate;
         private ZoneGate _eastGate;
+        private ZoneGate _westGate;
         private CanWorldSpawner _pile;
+        private CanWorldSpawner _southPile;
+        private CanWorldSpawner _eastPile;
+        private CanWorldSpawner _westPile;
+        private Light _sun;
+        private Camera _mainCamera;
         private SorterMachine _sorter;
         private WorkerManager _workers;
         private Transform _playerTransform;
@@ -89,7 +95,9 @@ namespace BillionCansFactory.World
             BuildSettingsPanel();
             BuildSouthYard();
             BuildEastYard();
+            BuildWestYard();
             BuildWorkers();
+            BuildDayNightAndAmbience();
             BuildAutoSave();
             RestoreSaveIfRequested();
             GameEvents.RaiseGameStateChanged(GameState.Playing);
@@ -150,7 +158,7 @@ namespace BillionCansFactory.World
 
         // ---------- World ----------
 
-        private static void BuildLighting()
+        private void BuildLighting()
         {
             // Warm afternoon sun with shadows. QualityManager owns the
             // on/off switch (QualitySettings.shadows per level: Low =
@@ -166,6 +174,7 @@ namespace BillionCansFactory.World
             sun.shadowBias = 0.05f;
             sun.shadowNormalBias = 0.4f;
             sunGO.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            _sun = sun;
             QualitySettings.shadowDistance = 45f;
             QualitySettings.shadowCascades = 2;
 
@@ -756,8 +765,9 @@ namespace BillionCansFactory.World
                 0.22f, 0.36f, poleColor);
             CreateCyl("LampPole", position + new Vector3(0f, 1.65f, 0f),
                 0.07f, 3.3f, poleColor);
-            // Cap + warm emissive globe (no real point light: the
-            // medium quality level allows one pixel light).
+            // Cap + warm emissive globe + a real point light the
+            // day/night cycle fades in at dusk (round 2). Intensity
+            // starts at 0; DayNightCycle owns it from then on.
             CreatePrim("LampCap", PrimitiveType.Sphere,
                 position + new Vector3(0f, 3.52f, 0f),
                 new Vector3(0.72f, 0.34f, 0.72f), poleColor);
@@ -765,6 +775,15 @@ namespace BillionCansFactory.World
                 position + new Vector3(0f, 3.28f, 0f),
                 new Vector3(0.46f, 0.46f, 0.46f),
                 new Color(1f, 0.82f, 0.42f), emissive: true, castShadow: false);
+            var lampGO = new GameObject("LampLight");
+            lampGO.transform.position = position + new Vector3(0f, 3.28f, 0f);
+            var lamp = lampGO.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.78f, 0.45f);
+            lamp.range = 10f;
+            lamp.intensity = 0f;
+            lamp.shadows = LightShadows.None;
+            DayNightCycle.RegisterLamp(lamp);
         }
 
         private static void CreateBarrel(Vector3 position)
@@ -1060,6 +1079,7 @@ namespace BillionCansFactory.World
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = SkyColor;
             camera.farClipPlane = 160f;
+            _mainCamera = camera;
             // Sound needs a listener in the scene (Phase E).
             cameraGO.AddComponent<AudioListener>();
             // FirstPersonCamera finds the PlayerInputReader via GetComponentInParent.
@@ -1131,6 +1151,7 @@ namespace BillionCansFactory.World
             pileCollider.center = new Vector3(0f, 1.2f, 0f);
             pileCollider.radius = 4.5f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
+            _southPile = spawner;
             spawner.SetWeights(new[] { 0.70f, 0.20f, 0.08f, 0.02f });
             DressPile(pileGO, 44, 777001);
 
@@ -1188,6 +1209,7 @@ namespace BillionCansFactory.World
             pileCollider.center = new Vector3(0f, 1f, 0f);
             pileCollider.radius = 3.4f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
+            _eastPile = spawner;
             spawner.ConfigurePile(3f, 1.9f, 20);
             spawner.SetWeights(new[] { 0.85f, 0.10f, 0.04f, 0.01f });
             DressPile(pileGO, 40, 555013, 3f, 1.9f);
@@ -1245,6 +1267,121 @@ namespace BillionCansFactory.World
             _eastGate.Setup(requirement, fenceGO, pileGO);
         }
 
+
+        private void BuildWestYard()
+        {
+            // Fourth zone (round 2): the richest pile yet (92%
+            // aluminum) on the west side, behind the East Yard in
+            // progression. Same pattern as the other yards: inactive
+            // pile is the lock, fence + gate are the cue.
+            var pileGO = new GameObject("WestCanPile");
+            pileGO.transform.position = new Vector3(-13f, 0f, 7f);
+            pileGO.SetActive(false); // configure before Awake builds it
+            var pileCollider = pileGO.AddComponent<SphereCollider>();
+            pileCollider.center = new Vector3(0f, 1f, 0f);
+            pileCollider.radius = 3.6f;
+            var spawner = pileGO.AddComponent<CanWorldSpawner>();
+            _westPile = spawner;
+            spawner.ConfigurePile(3.2f, 2f, 20);
+            spawner.SetWeights(new[] { 0.92f, 0.05f, 0.02f, 0.01f });
+            DressPile(pileGO, 44, 999331, 3.2f, 2f);
+            CreatePrim("WestPileRing", PrimitiveType.Cylinder,
+                new Vector3(0f, 0.03f, 0f), new Vector3(7f, 0.03f, 7f),
+                new Color(0.75f, 0.78f, 0.85f), parent: pileGO.transform,
+                castShadow: false);
+
+            // Removable fence along x = -9 with the gate gap at z = 7.
+            var fenceGO = new GameObject("WestYardFence");
+            var fenceWood = new Color(0.55f, 0.4f, 0.2f);
+            foreach (float segZ in new[] { 4.4f, 9.6f })
+            {
+                CreateBox("WestFenceSeg", new Vector3(-9f, 0.75f, segZ),
+                    new Vector3(0.35f, 1.5f, 2.8f), fenceWood,
+                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+            }
+            foreach (float y in new[] { 0.45f, 0.9f })
+                CreateBox("WestGateRail", new Vector3(-9f, y, 7f),
+                    new Vector3(0.07f, 0.1f, 2.6f), fenceWood,
+                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+
+            var gateGO = new GameObject("WestYardGate");
+            gateGO.transform.position = new Vector3(-9f, 0f, 7f);
+            var gateCollider = gateGO.AddComponent<BoxCollider>();
+            gateCollider.center = new Vector3(0f, 1f, 0f);
+            gateCollider.size = new Vector3(0.6f, 2f, 2.6f);
+            CreateBox("WestGateSign", new Vector3(-8.88f, 1.85f, 7f),
+                new Vector3(0.1f, 0.55f, 2.2f), new Color(0.85f, 0.7f, 0.2f),
+                removeCollider: true);
+            AddSign("WestYardSign", "WEST YARD",
+                new Vector3(-8.8f, 1.85f, 7f), 64,
+                new Color(0.16f, 0.12f, 0.05f), yawDegrees: -90f);
+            var gateWood = new Color(0.42f, 0.3f, 0.17f);
+            foreach (float sz in new[] { -1.35f, 1.35f })
+            {
+                CreateCyl("WestGatePost", new Vector3(0f, 1.15f, sz),
+                    0.11f, 2.3f, gateWood, parent: gateGO.transform);
+                CreatePrim("WestGatePostCap", PrimitiveType.Sphere,
+                    new Vector3(0f, 2.36f, sz), new Vector3(0.3f, 0.22f, 0.3f),
+                    new Color(0.85f, 0.7f, 0.2f), parent: gateGO.transform);
+            }
+            CreatePrim("WestGateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
+                new Vector3(0.24f, 0.2f, 3.1f), gateWood, parent: gateGO.transform);
+            _westGate = gateGO.AddComponent<ZoneGate>();
+            var requirement = new UnlockService.ZoneRequirement
+            {
+                ZoneId = "west_yard",
+                DisplayName = "West Yard",
+                CostMoney = 2500,
+                RequiredProcessed = 800,
+                RequiredZoneId = "east_yard",
+            };
+            _westGate.Setup(requirement, fenceGO, pileGO);
+        }
+
+        private void BuildDayNightAndAmbience()
+        {
+            // Day/night cycle (round 2): sun arc + lamps at night.
+            var cycleGO = new GameObject("DayNightCycle");
+            var cycle = cycleGO.AddComponent<DayNightCycle>();
+            cycle.Init(_sun, _mainCamera);
+
+            // Factory ambience: spatial hum at the middle of the
+            // line, heard as the player approaches the machines.
+            var humGO = new GameObject("FactoryAmbience");
+            humGO.transform.position = new Vector3(7f, 1.5f, -10f);
+            var hum = humGO.AddComponent<AudioSource>();
+            hum.clip = AudioManager.MachineHumClip;
+            hum.loop = true;
+            hum.playOnAwake = false;
+            hum.spatialBlend = 1f;
+            hum.minDistance = 3f;
+            hum.maxDistance = 22f;
+            hum.volume = 0.55f;
+            if (hum.clip != null) hum.Play();
+        }
+
+        /// <summary>Offline earnings (round 2): hired workers keep
+        /// earning while the game is closed — 2 coins/min per worker
+        /// (scaled by Worker Speed), absence capped at 8 hours,
+        /// ignored under 5 minutes. Paid once on Continue.</summary>
+        private void GrantOfflineEarnings(SaveData data)
+        {
+            if (data == null || data.savedAtUnixSeconds <= 0) return;
+            var upgrades = ServiceRegistry.Get<UpgradeService>();
+            int workers = upgrades?.GetLevelById("hire_worker") ?? 0;
+            if (workers <= 0) return;
+            long now = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long elapsed = now - data.savedAtUnixSeconds;
+            if (elapsed < 300) return;
+            double minutes = System.Math.Min(elapsed, 8 * 3600) / 60.0;
+            float speedScale = 1f + 0.15f *
+                (upgrades?.GetLevelById("worker_speed") ?? 0);
+            long coins = (long)(workers * 2.0 * speedScale * minutes);
+            if (coins <= 0) return;
+            ServiceRegistry.Get<Wallet>()?.Add(coins);
+            GameEvents.RaiseToast(Strings.OfflineEarnings(coins));
+        }
+
         private void BuildWorkers()
         {
             // Hired crew (content batch): count/speed come from the
@@ -1252,7 +1389,7 @@ namespace BillionCansFactory.World
             // applier, on purchase and on save load alike.
             var workersGO = new GameObject("WorkerManager");
             var workers = workersGO.AddComponent<WorkerManager>();
-            workers.Bind(_pile, _sorter);
+            workers.Bind(_pile, _southPile, _eastPile, _westPile, _sorter);
             _workers = workers;
             _applier?.BindWorkers(workers);
         }
@@ -1448,6 +1585,7 @@ namespace BillionCansFactory.World
             // Yard gates: match the restored unlock state.
             _southGate?.RefreshState();
             _eastGate?.RefreshState();
+            _westGate?.RefreshState();
 
             // Machine buffers (Phase C): restore each machine's input and
             // output queues by id. Unknown ids (older saves) are skipped.
@@ -1506,6 +1644,8 @@ namespace BillionCansFactory.World
                 }
             }
             GameEvents.RaiseToast("Save loaded.");
+            // After the save toast so the earnings message wins.
+            GrantOfflineEarnings(data);
         }
 
         // ---------- Placeholder art helpers ----------
