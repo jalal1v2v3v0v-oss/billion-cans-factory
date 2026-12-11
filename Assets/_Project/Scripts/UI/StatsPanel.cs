@@ -116,7 +116,7 @@ namespace BillionCansFactory.UI
             var panelRect = panel.AddComponent<RectTransform>();
             panelRect.anchorMin = new Vector2(0.5f, 0.5f);
             panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = new Vector2(760f, 740f);
+            panelRect.sizeDelta = new Vector2(760f, 696f);
             panelRect.anchoredPosition = Vector2.zero;
             panel.AddComponent<Image>().color = UiStyle.PanelDark;
 
@@ -135,7 +135,7 @@ namespace BillionCansFactory.UI
 
             // Batch F: 15 rows compacted (40px step, font 22) to
             // fit the same 740px panel under the 80px header.
-            float y = -112f;
+            float y = -108f;
             for (int i = 0; i < _lines.Length; i++)
             {
                 var bg = UiStyle.Panel(panel.transform, "RowBg" + i,
@@ -148,7 +148,7 @@ namespace BillionCansFactory.UI
                 _lines[i] = Label(panel.transform, "StatLine" + i, 22,
                     TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(44f, y));
-                y -= 40f;
+                y -= 38f;
             }
             _root.SetActive(false);
         }

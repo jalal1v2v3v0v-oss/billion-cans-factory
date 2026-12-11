@@ -171,7 +171,7 @@ namespace BillionCansFactory.UI
                 if (line != _lastMachineLine)
                 {
                     _lastMachineLine = line;
-                    _machineText.text = line;
+                    _machineText.text = Strings.Toast(line);
                 }
             }
             if (_goalText != null && _counter != null)

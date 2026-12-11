@@ -58,6 +58,8 @@ namespace BillionCansFactory.Editor
             PlayerSettings.Android.bundleVersionCode = AndroidVersionCode;
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)AndroidMinApi;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)AndroidTargetApi;
+            // Offline game: no INTERNET permission (privacy policy).
+            PlayerSettings.Android.forceInternetPermission = false;
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.useCustomKeystore = false; // set your own keystore in Publishing Settings

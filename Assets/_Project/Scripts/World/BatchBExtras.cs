@@ -329,7 +329,7 @@ namespace BillionCansFactory.World
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(16f, -108f);
+            rect.anchoredPosition = new Vector2(16f, -156f); // below goal line (-124)
             rect.sizeDelta = new Vector2(360f, 118f);
             _card.AddComponent<Image>().color = UiStyle.PillDark;
             var accent = UiStyle.Panel(_card.transform, "Accent",
@@ -384,7 +384,7 @@ namespace BillionCansFactory.World
             // with a solid base, so the base cylinders collide).
             var glass = Part(root.transform, PrimitiveType.Cube,
                 new Vector3(0f, 3.7f, 0f), new Vector3(1.9f, 6f, 1.9f),
-                DefaultMaterial.Glass(new Color(0.55f, 0.85f, 0.95f, 0.16f)),
+                DefaultMaterial.Glass(new Color(0.25f, 0.55f, 0.78f, 0.30f)),
                 false);
             if (glass != null)
                 glass.shadowCastingMode =

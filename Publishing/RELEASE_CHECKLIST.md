@@ -95,3 +95,58 @@ change — it is build, test, and store work.
 - Keep the keystore backup with the version it signed.
 - If a crash report comes from Play Console, reproduce it on the trial
   APK first — never ship an untested fix.
+
+## 7. Status after the polish + publish-prep round (12 Dec 2026)
+
+Done by Muse (no owner action needed):
+- Game systems complete; logic self-test 163/163 and play-simulation
+  tour 40/40 pass before every build.
+- Store assets ready in `Publishing/store-assets/`: icon 512×512,
+  feature graphic 1024×500, six 1280×720 screenshots.
+- `STORE_LISTING.md` final (Arabic + English, what's-new included).
+- `PRIVACY_POLICY.md` final except two owner placeholders: contact
+  email and hosting URL. Verified in code/packages: no ads, no
+  analytics, no network code; release settings force the INTERNET
+  permission off.
+- Trial APKs are debug-signed for the owner's phone only.
+
+Remaining owner-only steps, in order:
+1. **Google Play developer account** — 25 USD one-time, personal
+   account, identity verification with a physical Android phone.
+   (Owner pays; Muse cannot create accounts or spend money.)
+2. **Contact email + privacy hosting** — choose the email, host
+   `PRIVACY_POLICY.md` free (GitHub Pages from this repo, or a Google
+   Site), replace the two placeholders. Muse can prepare the page
+   once the email/URL choice is made.
+3. **Release keystore** — create it, choose passwords, back up in two
+   places (section 3). Never commit it or its passwords. Muse must
+   never see/store the passwords; hand over only the keystore file
+   path when a signed build is needed, or sign on your own machine.
+4. **AAB build** — Play accepts AAB only. Current limitation: on
+   Muse's VM the Unity Android build's final Gradle step fails
+   (daemon cannot dispatch in this environment), so APKs are packaged
+   manually; that manual path does not yet produce a valid AAB.
+   Options, none promised: (a) Unity cloud build when free minutes
+   renew (usage period 11 Dec 2026 – 10 Jan 2027; owner asks Muse to
+   run it — no automatic schedule), (b) research manual AAB packaging
+   with bundletool from the manual APK parts, (c) build on any
+   Windows/Mac with Unity 6 + Android module using section 1.
+   Target API 36 is already set (mandatory since 31 Aug 2026).
+5. **Play Console forms** — content rating questionnaire (expected
+   Everyone: no violence/chat/ads/purchases), Data safety ("No data
+   collected"), store listing from `STORE_LISTING.md` + assets.
+   Muse can draft every answer; owner submits.
+6. **Closed testing** — personal developer accounts created after
+   13 Nov 2023 must run a closed test with at least 12 testers opted
+   in continuously for 14 days before applying for production access
+   (verified 12 Dec 2026; reduced from 20 testers on 11 Dec 2024).
+   Recruit 12+ real testers who actually play; the clock breaks if
+   the count drops below 12. Sources:
+   https://www.testerscommunity.com/blog/google-play-closed-testing-requirements-2026
+   and Google's "App testing requirements for new personal developer
+   accounts" help page (check the live rule in Play Console).
+7. **Production** — apply for production access after the closed
+   test, then submit the production release for review.
+
+iOS remains blocked on a Mac + Apple Developer account (99 USD/year);
+no decision needed until Android ships.

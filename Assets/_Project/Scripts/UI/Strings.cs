@@ -624,7 +624,7 @@ namespace BillionCansFactory.UI
             }
             // Machine status line: "Sorter: Working 40% • In 3 • Out 1"
             if ((m = Regex.Match(english,
-                    @"^(.+): (\w+) (\d+%) • In (\d+) • Out (\d+)$")).Success)
+                    @"^(.+): (\w+) (\d+)\s?% • In (\d+) • Out (\d+)$")).Success)
             {
                 string status = m.Groups[2].Value switch
                 {
@@ -637,7 +637,7 @@ namespace BillionCansFactory.UI
                     _ => m.Groups[2].Value,
                 };
                 return ArabicText.Display(
-                    $"{MachineName(m.Groups[1].Value)}: {status} {m.Groups[3].Value} • " +
+                    $"{MachineName(m.Groups[1].Value)}: {status} {m.Groups[3].Value}% • " +
                     $"الداخل {m.Groups[4].Value} • الخارج {m.Groups[5].Value}", true);
             }
 

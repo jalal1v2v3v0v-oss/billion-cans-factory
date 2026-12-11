@@ -125,10 +125,10 @@ namespace BillionCansFactory.UI
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -148f),
                 new Vector2(920f, 196f), new Color(0.05f, 0.07f, 0.10f, 0.78f));
             UiStyle.AccentLine(titlePanel, 193f);
-            UiStyle.Disc(titlePanel, "TitleCoinL", new Vector2(0f, 0.5f), new Vector2(52f, 0f), 54f, UiStyle.CoinGold);
-            UiStyle.Disc(titlePanel, "TitleCoinLInner", new Vector2(0f, 0.5f), new Vector2(52f, 0f), 40f, UiStyle.CoinGoldLight);
-            UiStyle.Disc(titlePanel, "TitleCoinR", new Vector2(1f, 0.5f), new Vector2(-52f, 0f), 54f, UiStyle.CoinGold);
-            UiStyle.Disc(titlePanel, "TitleCoinRInner", new Vector2(1f, 0.5f), new Vector2(-52f, 0f), 40f, UiStyle.CoinGoldLight);
+            UiStyle.Disc(titlePanel, "TitleCoinL", new Vector2(0f, 1f), new Vector2(34f, -34f), 44f, UiStyle.CoinGold);
+            UiStyle.Disc(titlePanel, "TitleCoinLInner", new Vector2(0f, 1f), new Vector2(34f, -34f), 32f, UiStyle.CoinGoldLight);
+            UiStyle.Disc(titlePanel, "TitleCoinR", new Vector2(1f, 1f), new Vector2(-34f, -34f), 44f, UiStyle.CoinGold);
+            UiStyle.Disc(titlePanel, "TitleCoinRInner", new Vector2(1f, 1f), new Vector2(-34f, -34f), 32f, UiStyle.CoinGoldLight);
 
             var title = Label(root.transform, "Title", 54, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -118f));
@@ -190,9 +190,9 @@ namespace BillionCansFactory.UI
                 band.offsetMin = Vector2.zero;
                 band.offsetMax = Vector2.zero;
             }
-            UiStyle.Disc(root, "Sun", new Vector2(0.82f, 0.62f), Vector2.zero, 110f,
+            UiStyle.Disc(root, "Sun", new Vector2(0.90f, 0.48f), Vector2.zero, 96f,
                 new Color(1f, 0.8f, 0.4f, 0.9f));
-            UiStyle.Disc(root, "SunCore", new Vector2(0.82f, 0.62f), Vector2.zero, 84f,
+            UiStyle.Disc(root, "SunCore", new Vector2(0.90f, 0.48f), Vector2.zero, 72f,
                 new Color(1f, 0.88f, 0.55f, 1f));
 
             var silhouette = new Color(0.06f, 0.08f, 0.11f, 1f);

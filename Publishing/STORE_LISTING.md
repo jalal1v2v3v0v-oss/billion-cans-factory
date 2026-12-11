@@ -26,10 +26,16 @@ is for a second listing if you add one.
 
 ماذا في اللعبة:
 - عالم ثلاثي الأبعاد بمنظور الشخص الأول — امشِ في المصنع بنفسك
-- خط إنتاج حقيقي: فرز ← غسل ← ضغط ← تعبئة، مع سيور ناقلة
-- متجر ترقيات: حقيبة أكبر، آلات أسرع، سيور أسرع، وأسعار بيع أفضل
-- مناطق جديدة: افتح الساحة الجنوبية بكومة أغنى بالألمنيوم
-- مهام متسلسلة تعلّمك اللعبة وتكافئك بالعملات
+- خط إنتاج حقيقي: فرز ← غسل ← تجفيف ← ضغط ← إعادة تدوير ← تعبئة، مع سيور ناقلة
+- 6 أنواع علب: ألمنيوم، بلاستيك، زجاج، مختلطة، ملوّنة، وتالفة — لكل نوع سعره
+- متجر ترقيات: حقيبة أكبر، آلات أسرع، سيور أسرع، وأسعار بيع أفضل، وترقية كل آلة على حدة
+- 4 ساحات إضافية تفتحها تدريجياً: الجنوبية والشرقية والغربية والشمالية، بأكوام أغنى
+- وظّف حتى 5 عمال: ناقلين يجمعون العلب ومشغّلين يسرّعون الآلات، وعربة يد وشاحنة مبيعات
+- مهام متسلسلة (15 مهمة) وطلبات خاصة وعقود شركات ومهام يومية وإنجازات
+- مستوى مصنع بمزايا دائمة، ونظام إعادة استثمار (Prestige) لأرباح أكبر
+- نصب المليار: برج زجاجي يمتلئ بالمكعبات الملونة كلما اقتربت من الهدف
+- دورة ليل ونهار، وعلبة ذهبية تمنح ضعف السعر، ومكافأة يومية وأرباح أثناء الغياب
+- واجهة عربية وإنجليزية كاملة، وتعليم تفاعلي في الدقيقة الأولى
 - عدّاد هدف المليار — ترى تقدمك بالنسبة المئوية في كل لحظة
 - حفظ تلقائي: تقدّمك محفوظ على جهازك حتى لو أغلقت اللعبة
 - يعمل دون إنترنت، وبدون إعلانات، وبدون حسابات
@@ -48,10 +54,16 @@ crush, pack, and sell — every can brings you closer to the goal:
 
 What's inside:
 - A 3D first-person world — walk through your own factory
-- A real production line: sorting → washing → crushing → packing, with conveyors
-- An upgrade shop: bigger bag, faster machines, faster belts, better prices
-- New zones: unlock the South Yard with its richer aluminum pile
-- A mission chain that teaches the game and rewards you with coins
+- A real production line: sorting → washing → drying → crushing → recycling → packing, with conveyors
+- 6 can types: aluminum, plastic, glass, mixed, coloured and damaged — each with its own price
+- An upgrade shop: bigger bag, faster machines and belts, better prices, plus per-machine upgrades
+- 4 extra yards to unlock: South, East, West and North, with richer piles
+- Hire up to 5 workers (carriers and machine operators), a push cart and a sales truck
+- A 15-mission chain, special orders, company contracts, daily quests and achievements
+- Factory levels with permanent perks, and a Prestige system for bigger earnings
+- The Billion Monument: a glass tower that fills with coloured cubes as you progress
+- Day/night cycle, a golden can worth double price, daily rewards and offline earnings
+- Full Arabic and English UI, with an interactive first-minute tutorial
 - A billion-can goal counter — your progress in percent, always visible
 - Auto-save: your progress stays on your device even if you close the game
 - Works offline, no ads, no accounts
@@ -75,10 +87,14 @@ the game only), no ads. Expected rating: **Everyone**.
 
 ## Graphics needed (Play Console)
 
-- App icon: `Assets/Art/AppIcon/icon-1024.png` (512×512 minimum; the 1024 file is used)
-- Feature graphic: `Publishing/feature-graphic-1024x500.png` (1024×500)
-- Phone screenshots: at least 2, landscape 16:9 — take them from the
-  trial APK on a real phone (the game is landscape-only)
+- App icon: `Publishing/store-assets/icon-512.png` (512×512; the same
+  art at 1024×1024 is `Assets/Art/AppIcon/icon-1024.png` for the build)
+- Feature graphic: `Publishing/store-assets/feature-graphic-1024x500.png`
+  (1024×500, also copied to `Publishing/feature-graphic-1024x500.png`)
+- Phone screenshots: `Publishing/store-assets/screenshot-1..6-*.png`
+  (1280×720 landscape, from the play-simulation tour; retake on a real
+  phone before production if you prefer device captures)
+- Regenerate icon/feature art: `python3 Publishing/store-assets/generate_assets.py`
 - Privacy policy URL: host `Publishing/PRIVACY_POLICY.md` and paste the link
 
 ## Data safety form (Play Console → App content → Data safety)
@@ -86,3 +102,8 @@ the game only), no ads. Expected rating: **Everyone**.
 - Does the app collect or share any user data? **No**
 - The form must still be completed and submitted; answer "No data
   collected" for every category.
+
+## What's new (first release, 500 characters max)
+
+- Arabic: الإصدار الأول! اجمع العلب وفرزها واغسلها واضغطها وعبّئها حتى تصل إلى مليار علبة. 4 ساحات إضافية، عمال وشاحنة مبيعات، عقود وطلبات خاصة، ونصب المليار الذي يمتلئ بتقدمك. بدون إعلانات وبدون إنترنت.
+- English: First release! Collect, sort, wash, crush and pack cans on your way to one billion. 4 extra yards, workers and a sales truck, contracts and special orders, and the Billion Monument that fills as you progress. No ads, works offline.

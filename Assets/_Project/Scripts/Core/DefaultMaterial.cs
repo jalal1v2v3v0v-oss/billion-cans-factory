@@ -177,19 +177,31 @@ namespace BillionCansFactory.Core
         }
 
         /// <summary>
-        /// Translucent glass (Batch B Billion Monument): clones the
-        /// pinned Unlit/Transparent template (BCFText) and tints it
-        /// with alpha, so no new shader needs to survive stripping.
+        /// Translucent glass (Batch B Billion Monument). Built from
+        /// the pinned Standard template switched to transparent
+        /// blending: the Unlit/Transparent clone rendered opaque
+        /// white in the sim (tint and alpha ignored), hiding the
+        /// progress cubes inside the tower.
         /// </summary>
         public static Material Glass(Color color)
         {
             Load();
-            Material material = _textTemplate != null
-                ? new Material(_textTemplate)
-                : CreateFallback("Unlit/Transparent");
+            Material material = _template != null
+                ? new Material(_template)
+                : CreateFallback("Standard");
             if (material == null) return null;
-            material.mainTexture = null;
             material.color = color;
+            material.SetFloat("_Mode", 3f); // Transparent
+            material.SetInt("_SrcBlend",
+                (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend",
+                (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite", 0);
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.EnableKeyword("_ALPHABLEND_ON");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.SetFloat("_Glossiness", 0.9f);
+            material.SetFloat("_Metallic", 0f);
             material.renderQueue = 3000;
             return material;
         }

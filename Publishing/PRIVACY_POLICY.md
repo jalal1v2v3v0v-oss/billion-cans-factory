@@ -1,13 +1,14 @@
 # Privacy Policy — Billion Cans Factory 3D
 
-**Effective date:** 10 December 2026
+**Effective date:** 12 December 2026
 **Developer:** Daftar Hikayat (دفتر حكايات)
 **Contact:** [ضع بريدك الإلكتروني هنا — your contact email here]
 
-Google Play requires a privacy policy hosted at a public URL. Publish this
-text at that URL (for example a page on your website, a Google Site, or a
-GitHub Pages page) and paste the URL into Play Console → App content →
-Privacy policy.
+**Hosted at:** [ضع رابط صفحة سياسة الخصوصية هنا — privacy policy URL here]
+
+(Owner: host this text at a public URL — free options in
+`Publishing/RELEASE_CHECKLIST.md` — replace the two placeholders, and
+paste the URL into Play Console → App content → Privacy policy.)
 
 ---
 
@@ -21,7 +22,8 @@ transmit any personal data. The game:
 - has no user accounts and no sign-in;
 - shows no ads and contains no advertising SDKs;
 - contains no analytics or tracking SDKs;
-- does not access the internet at all (the app requests no network permission);
+- does not access the internet at all (the release build requests no
+  INTERNET permission — `forceInternetPermission` is off in BuildSetup);
 - does not access contacts, photos, microphone, camera, or location.
 
 ### What is stored on your device
