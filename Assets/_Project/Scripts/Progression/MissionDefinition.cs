@@ -9,7 +9,9 @@ namespace BillionCansFactory.Progression
         EarnMoney,
         BuyUpgrade,
         UnlockZone,
-        FeedSorter // cans fed into the sorter (Phase D)
+        FeedSorter, // cans fed into the sorter (Phase D)
+        HireWorker, // workers hired (content batch)
+        UnlockEastYard // East Yard gate opened (content batch)
     }
 
     /// <summary>

@@ -19,6 +19,10 @@ namespace BillionCansFactory.Progression
     ///   5. buy_upgrade  — buy your first upgrade (reward 50)
     ///   6. unlock_zone  — unlock the South Yard (reward 75)
     ///   7. earn_200     — earn 200 coins in total (reward 100)
+    ///   8. process_100  — process 100 cans (reward 150, content batch)
+    ///   9. earn_1000    — earn 1000 coins in total (reward 200)
+    ///  10. hire_worker  — hire your first worker (reward 150)
+    ///  11. unlock_east  — unlock the East Yard (reward 300)
     /// On completion the reward is paid once and the next mission starts.
     /// Progress is "ever" counters (total collected / processed / earned /
     /// fed / bought / unlocked), so selling cans never takes progress away.
@@ -43,6 +47,8 @@ namespace BillionCansFactory.Progression
         private long _everFed;
         private long _upgradesBought;
         private long _zonesUnlocked;
+        private long _workersHired;
+        private long _eastUnlocked;
         private long _lastBalance;
         private bool _victoryRaised;
 
@@ -70,7 +76,9 @@ namespace BillionCansFactory.Progression
             GameEvents.OnCansFed += OnCansFed;
             GameEvents.OnUpgradePurchased += OnUpgradePurchased;
             GameEvents.OnZoneUnlocked += OnZoneUnlocked;
+            SeedAbsoluteCounters();
             StartChainAtFirstIncomplete();
+            FeedActiveMission();
         }
 
         private void OnDestroy()
@@ -94,6 +102,7 @@ namespace BillionCansFactory.Progression
             _everFed = 0;
             _upgradesBought = 0;
             _zonesUnlocked = 0;
+            SeedAbsoluteCounters();
             if (_counter != null)
             {
                 _lastCollected = _counter.Collected;
@@ -109,6 +118,20 @@ namespace BillionCansFactory.Progression
             }
             if (_chainIndex < _chain.Count)
                 _missions.SetActiveMission(_chain[_chainIndex]);
+            FeedActiveMission();
+        }
+
+        /// <summary>Hire/East goals are absolute state, not session
+        /// events: seed them from the live services so a worker hired
+        /// (or a yard opened) before its mission became active — or in
+        /// a previous session — still counts. The older "ever"
+        /// counters keep their session+stored-progress behaviour.</summary>
+        private void SeedAbsoluteCounters()
+        {
+            _workersHired = ServiceRegistry.Get<UpgradeService>()
+                ?.GetLevelById("hire_worker") ?? 0;
+            _eastUnlocked = (ServiceRegistry.Get<UnlockService>()
+                ?.IsUnlocked("east_yard") ?? false) ? 1 : 0;
         }
 
         private void BuildChain()
@@ -126,7 +149,15 @@ namespace BillionCansFactory.Progression
             _chain.Add(CreateMission("unlock_zone", "Open the South Yard", "Unlock the South Yard gate.",
                 MissionTargetKind.UnlockZone, 1, 75, "earn_200"));
             _chain.Add(CreateMission("earn_200", "Earn 200 coins", "Earn 200 coins in total.",
-                MissionTargetKind.EarnMoney, 200, 100, ""));
+                MissionTargetKind.EarnMoney, 200, 100, "process_100"));
+            _chain.Add(CreateMission("process_100", "Process 100 cans", "Process 100 cans through the line.",
+                MissionTargetKind.ProcessCans, 100, 150, "earn_1000"));
+            _chain.Add(CreateMission("earn_1000", "Earn 1000 coins", "Earn 1000 coins in total.",
+                MissionTargetKind.EarnMoney, 1000, 200, "hire_worker"));
+            _chain.Add(CreateMission("hire_worker", "Hire a worker", "Hire a worker in the shop.",
+                MissionTargetKind.HireWorker, 1, 150, "unlock_east"));
+            _chain.Add(CreateMission("unlock_east", "Open the East Yard", "Unlock the East Yard gate.",
+                MissionTargetKind.UnlockEastYard, 1, 300, ""));
         }
 
         private static MissionDefinition CreateMission(string id, string name, string desc,
@@ -150,7 +181,12 @@ namespace BillionCansFactory.Progression
             while (_chainIndex < _chain.Count && _missions.IsCompleted(_chain[_chainIndex].missionId))
                 _chainIndex++;
             if (_chainIndex < _chain.Count)
+            {
                 _missions.SetActiveMission(_chain[_chainIndex]);
+                // Absolute goals (worker hired / East opened earlier)
+                // complete at once instead of waiting for a new event.
+                FeedActiveMission();
+            }
         }
 
         private void OnCountersChanged()
@@ -186,12 +222,14 @@ namespace BillionCansFactory.Progression
         private void OnUpgradePurchased(string upgradeId)
         {
             _upgradesBought++;
+            if (upgradeId == "hire_worker") _workersHired++;
             FeedActiveMission();
         }
 
         private void OnZoneUnlocked(string zoneId)
         {
             _zonesUnlocked++;
+            if (zoneId == "east_yard") _eastUnlocked = 1;
             FeedActiveMission();
         }
 
@@ -215,6 +253,8 @@ namespace BillionCansFactory.Progression
                 MissionTargetKind.FeedSorter => _everFed - _missions.GetProgress(mission.missionId),
                 MissionTargetKind.BuyUpgrade => _upgradesBought - _missions.GetProgress(mission.missionId),
                 MissionTargetKind.UnlockZone => _zonesUnlocked - _missions.GetProgress(mission.missionId),
+                MissionTargetKind.HireWorker => _workersHired - _missions.GetProgress(mission.missionId),
+                MissionTargetKind.UnlockEastYard => _eastUnlocked - _missions.GetProgress(mission.missionId),
                 _ => 0,
             };
             if (amount <= 0) return;
@@ -227,7 +267,12 @@ namespace BillionCansFactory.Progression
                 Strings.MissionName(mission.missionId), mission.rewardMoney));
             _chainIndex++;
             if (_chainIndex < _chain.Count)
+            {
                 _missions.SetActiveMission(_chain[_chainIndex]);
+                // Absolute goals (worker hired / East opened earlier)
+                // complete at once instead of waiting for a new event.
+                FeedActiveMission();
+            }
         }
     }
 }

@@ -192,12 +192,14 @@ namespace BillionCansFactory.UI
             var panel = _root.transform.Find("Panel");
             if (panel == null) return;
 
-            float y = -110f;
+            // 8 upgrade lines (content batch added workers): compact
+            // rows so the whole catalog fits the 580px panel.
+            float y = -100f;
             foreach (var def in _applier.Catalog)
             {
                 var row = BuildRow(panel, def, y);
                 _rows.Add(row);
-                y -= 72f;
+                y -= 56f;
             }
         }
 
@@ -209,7 +211,7 @@ namespace BillionCansFactory.UI
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(0f, y);
-            rect.sizeDelta = new Vector2(0f, 64f);
+            rect.sizeDelta = new Vector2(0f, 50f);
             var bg = rowGO.AddComponent<Image>();
             bg.color = new Color(1f, 1f, 1f, 0.08f);
 
@@ -228,7 +230,7 @@ namespace BillionCansFactory.UI
             row.CostText = Label(rowGO.transform, "Cost", 24, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(260f, 0f));
             var buy = ActionButton(rowGO.transform, "BuyButton", "Buy", new Vector2(1f, 0.5f),
-                new Vector2(150f, 52f), new Vector2(-90f, 0f),
+                new Vector2(150f, 44f), new Vector2(-90f, 0f),
                 new Color(0.15f, 0.55f, 0.25f, 0.95f), () => Buy(row));
             row.BuyButton = buy.GetComponent<Button>();
             row.BuyText = buy.GetComponentInChildren<Text>();

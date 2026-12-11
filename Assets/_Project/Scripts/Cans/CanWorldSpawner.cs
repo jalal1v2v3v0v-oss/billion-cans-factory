@@ -52,6 +52,36 @@ namespace BillionCansFactory.Cans
             _weights = weights;
         }
 
+        /// <summary>Size the mound before the pile first activates
+        /// (East Yard fits a smaller pile inside the fence). Call while
+        /// the GameObject is inactive so Awake builds at this size.</summary>
+        public void ConfigurePile(float radius, float height, int nearCans)
+        {
+            pileRadius = Mathf.Max(0.5f, radius);
+            moundHeight = Mathf.Max(0.3f, height);
+            nearCanCount = Mathf.Max(0, nearCans);
+        }
+
+        /// <summary>
+        /// Worker pickup (content batch): take up to `maxCount` cans
+        /// from the logical pile into a preallocated buffer, through
+        /// the same counter path as the player's Interact pickup —
+        /// Remaining is respected and can never go negative. Returns
+        /// how many cans were taken (0 when the pile is empty).
+        /// </summary>
+        public int TryCollectForWorker(int maxCount, CanInstanceData[] into)
+        {
+            if (_counter == null || into == null || maxCount <= 0) return 0;
+            long take = System.Math.Min(
+                System.Math.Min((long)maxCount, _counter.Remaining), into.Length);
+            if (take <= 0) return 0;
+            for (int i = 0; i < take; i++)
+                into[i] = new CanInstanceData(PickDefinition(), CanState.Dirty);
+            _counter.RegisterCollected(take);
+            ReleaseOneNearView();
+            return (int)take;
+        }
+
         private void Awake()
         {
             _counter = ServiceRegistry.Get<CanCounterService>();

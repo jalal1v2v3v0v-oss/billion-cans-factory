@@ -15,7 +15,12 @@ namespace BillionCansFactory.Economy
         public UpgradeService(Wallet wallet) => _wallet = wallet;
 
         public int GetLevel(UpgradeDefinition definition) =>
-            definition == null ? 0 : (_levels.TryGetValue(definition.upgradeId, out int level) ? level : 0);
+            definition == null ? 0 : GetLevelById(definition.upgradeId);
+
+        /// <summary>Level by id, for systems that track an upgrade
+        /// without holding its definition (MissionTracker's hire goal).</summary>
+        public int GetLevelById(string upgradeId) =>
+            upgradeId != null && _levels.TryGetValue(upgradeId, out int level) ? level : 0;
 
         public bool IsMaxed(UpgradeDefinition definition) =>
             definition != null && GetLevel(definition) >= definition.maxLevel;

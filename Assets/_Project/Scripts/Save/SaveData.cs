@@ -25,14 +25,27 @@ namespace BillionCansFactory.Save
         public long rejected;
         public long inTransit;
 
+        // Workers (content batch): cans in workers' hands at save
+        // time. They are already inside collected/inTransit; on load
+        // they return to the pile so no can is stranded. Additive
+        // field with a safe default — old saves load as 0.
+        public long workerCarriedCans;
+
         // Player
         public float[] playerPosition = new float[3];
         public List<SaveCanEntry> carriedCans = new List<SaveCanEntry>();
 
-        // Progression
+        // Progression. NOTE: JsonUtility does not serialize
+        // Dictionary fields at all — the dictionaries below never
+        // reached the save file. The entry lists are the persisted
+        // form (content batch); GameplayBootstrap mirrors the
+        // dictionaries into them on save and reads them back on load,
+        // falling back to the dictionaries for any save that has them.
         public Dictionary<string, int> upgradeLevels = new Dictionary<string, int>();
+        public List<SaveUpgradeEntry> upgradeLevelEntries = new List<SaveUpgradeEntry>();
         public List<string> unlockedZones = new List<string>();
         public Dictionary<string, long> missionProgress = new Dictionary<string, long>();
+        public List<SaveMissionEntry> missionProgressEntries = new List<SaveMissionEntry>();
         public List<string> completedMissions = new List<string>();
         public string activeMissionId = "";
 
@@ -51,6 +64,20 @@ namespace BillionCansFactory.Save
         public bool hapticsEnabled = true;
         public bool cameraShakeEnabled = true;
         public int language = 1; // 0 English, 1 Arabic
+
+        [Serializable]
+        public class SaveUpgradeEntry
+        {
+            public string upgradeId;
+            public int level;
+        }
+
+        [Serializable]
+        public class SaveMissionEntry
+        {
+            public string missionId;
+            public long progress;
+        }
 
         [Serializable]
         public class SaveCanEntry

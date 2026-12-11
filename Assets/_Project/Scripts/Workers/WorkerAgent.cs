@@ -1,0 +1,329 @@
+using BillionCansFactory.Cans;
+using BillionCansFactory.Core;
+using BillionCansFactory.Machines;
+using UnityEngine;
+
+namespace BillionCansFactory.Workers
+{
+    /// <summary>
+    /// One hired worker (content batch): loops main pile -> sorter.
+    /// Walks to the pile, loads a small stack of cans through
+    /// CanWorldSpawner.TryCollectForWorker (the same logical counter
+    /// path as the player's pickup, so Remaining never goes negative),
+    /// walks to the sorter and deposits the cans grouped by material
+    /// through MachineBase.TryEnqueue — exactly like the player's
+    /// sorter interaction, so sorter capacity is respected. If the
+    /// sorter input is full the worker waits beside it and retries;
+    /// cans are never dropped or lost.
+    ///
+    /// Visual: simple primitive character (capsule torso, sphere head,
+    /// cap, swinging arms/legs, carried can stack), all collider-free
+    /// so it never blocks interaction raycasts or traps the player.
+    /// Materials only via DefaultMaterial.Shared. No per-frame
+    /// allocations: the carried cans live in a preallocated array and
+    /// steering is plain waypoint movement (no NavMesh).
+    /// </summary>
+    public class WorkerAgent : MonoBehaviour
+    {
+        public const int CarryCapacity = 5; // one sorter batch
+
+        private enum State { ToPile, Loading, ToSorter, Depositing, Waiting }
+
+        private CanWorldSpawner _pile;
+        private SorterMachine _sorter;
+        private Vector3 _pileStand;
+        private Vector3 _midPoint;
+        private Vector3 _sorterStand;
+        private float _speedMultiplier = 1f;
+
+        private State _state = State.ToPile;
+        private bool _viaMid = true;
+        private float _timer;
+        private readonly CanInstanceData[] _carried =
+            new CanInstanceData[CarryCapacity];
+        private int _carriedCount;
+        private int _fedThisTrip;
+
+        private Transform _body;
+        private Transform _armLeft;
+        private Transform _armRight;
+        private Transform _legLeft;
+        private Transform _legRight;
+        private GameObject _carryStack;
+        private float _walkPhase;
+        private float _armPose; // 0 = swinging, 1 = holding the stack
+
+        private const float BaseSpeed = 2.6f;
+        private const float ArriveDistance = 0.25f;
+
+        public bool IsCarrying => _carriedCount > 0;
+        public int CarriedCount => _carriedCount;
+
+        public void Setup(CanWorldSpawner pile, SorterMachine sorter,
+            Vector3 pileStand, Vector3 midPoint, Vector3 sorterStand,
+            Color shirt, Color cap)
+        {
+            _pile = pile;
+            _sorter = sorter;
+            _pileStand = pileStand;
+            _midPoint = midPoint;
+            _sorterStand = sorterStand;
+            transform.position = sorterStand;
+            BuildVisual(shirt, cap);
+            _state = State.ToPile;
+            _viaMid = true;
+        }
+
+        public void SetSpeedMultiplier(float multiplier) =>
+            _speedMultiplier = Mathf.Max(0.1f, multiplier);
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            bool moving = false;
+
+            switch (_state)
+            {
+                case State.ToPile:
+                    moving = MoveTowards(_viaMid ? _midPoint : _pileStand, dt);
+                    if (!moving)
+                    {
+                        if (_viaMid) { _viaMid = false; }
+                        else { _state = State.Loading; _timer = 0.8f; }
+                    }
+                    break;
+
+                case State.Loading:
+                    FaceTowards(_pile != null
+                        ? _pile.transform.position : _pileStand, dt);
+                    _timer -= dt;
+                    if (_timer <= 0f)
+                    {
+                        _carriedCount = _pile != null
+                            ? _pile.TryCollectForWorker(CarryCapacity, _carried)
+                            : 0;
+                        if (_carriedCount > 0)
+                        {
+                            _state = State.ToSorter;
+                            _viaMid = true;
+                        }
+                        else
+                        {
+                            // Pile empty: wait beside it, then retry.
+                            _state = State.Waiting;
+                            _timer = 2f;
+                        }
+                    }
+                    break;
+
+                case State.ToSorter:
+                    moving = MoveTowards(_viaMid ? _midPoint : _sorterStand, dt);
+                    if (!moving)
+                    {
+                        if (_viaMid) { _viaMid = false; }
+                        else { _state = State.Depositing; _timer = 0f; }
+                    }
+                    break;
+
+                case State.Depositing:
+                    FaceTowards(_sorter != null
+                        ? _sorter.transform.position : _sorterStand, dt);
+                    _timer -= dt;
+                    if (_timer <= 0f && TryDeposit())
+                    {
+                        _state = State.ToPile;
+                        _viaMid = true;
+                    }
+                    break;
+
+                case State.Waiting:
+                    _timer -= dt;
+                    if (_timer <= 0f) { _state = State.Loading; _timer = 0.4f; }
+                    break;
+            }
+
+            Animate(dt, moving);
+        }
+
+        /// <summary>Deposit carried cans grouped by material. Returns
+        /// true when the hands are empty; false while the sorter input
+        /// is full (retry after a short wait, cans kept).</summary>
+        private bool TryDeposit()
+        {
+            if (_sorter == null) { _timer = 0.6f; return false; }
+
+            for (int m = 0; m < 4 && _carriedCount > 0; m++)
+            {
+                var material = (CanMaterial)m;
+                int count = 0;
+                float qualitySum = 0f;
+                for (int i = 0; i < _carriedCount; i++)
+                {
+                    if (_carried[i].Material != material) continue;
+                    count++;
+                    qualitySum += 1f - _carried[i].Contamination;
+                }
+                if (count == 0) continue;
+
+                var batch = new Factory.ProcessingBatch(
+                    material, CanState.Dirty, count, qualitySum / count);
+                if (!_sorter.TryEnqueue(batch))
+                {
+                    _timer = 0.6f; // sorter full: wait beside it
+                    break;
+                }
+
+                // Compact the carried array, dropping this material.
+                int write = 0;
+                for (int i = 0; i < _carriedCount; i++)
+                    if (_carried[i].Material != material)
+                        _carried[write++] = _carried[i];
+                _carriedCount = write;
+                _fedThisTrip += count;
+            }
+
+            if (_fedThisTrip > 0)
+            {
+                GameEvents.RaiseCansFed(_fedThisTrip);
+                _fedThisTrip = 0;
+            }
+            return _carriedCount == 0;
+        }
+
+        /// <summary>Walk toward a point; returns true while still moving.</summary>
+        private bool MoveTowards(Vector3 target, float dt)
+        {
+            Vector3 to = target - transform.position;
+            to.y = 0f;
+            float distance = to.magnitude;
+            if (distance <= ArriveDistance) return false;
+
+            Vector3 step = to / distance *
+                Mathf.Min(distance, BaseSpeed * _speedMultiplier * dt);
+            transform.position += step;
+            FaceTowards(transform.position + to, dt);
+            _walkPhase += dt * 9f * _speedMultiplier;
+            return true;
+        }
+
+        private void FaceTowards(Vector3 target, float dt)
+        {
+            Vector3 to = target - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.001f) return;
+            Quaternion wanted = Quaternion.LookRotation(to.normalized);
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation, wanted, Mathf.Min(1f, dt * 8f));
+        }
+
+        private void Animate(float dt, bool moving)
+        {
+            if (_body == null) return;
+            float bob = moving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.07f : 0f;
+            _body.localPosition = new Vector3(0f, bob, 0f);
+
+            _armPose = Mathf.MoveTowards(_armPose,
+                _carriedCount > 0 ? 1f : 0f, dt * 4f);
+            float swing = moving ? Mathf.Sin(_walkPhase) * 32f : 0f;
+            float hold = -68f; // arms raised forward, holding the stack
+            float armAngle = Mathf.Lerp(swing, hold, _armPose);
+            float armAngleOther = Mathf.Lerp(-swing, hold, _armPose);
+            if (_armLeft != null)
+                _armLeft.localRotation = Quaternion.Euler(armAngle, 0f, 6f);
+            if (_armRight != null)
+                _armRight.localRotation = Quaternion.Euler(armAngleOther, 0f, -6f);
+            if (_legLeft != null)
+                _legLeft.localRotation = Quaternion.Euler(-swing * 0.8f, 0f, 0f);
+            if (_legRight != null)
+                _legRight.localRotation = Quaternion.Euler(swing * 0.8f, 0f, 0f);
+            if (_carryStack != null && _carryStack.activeSelf != (_carriedCount > 0))
+                _carryStack.SetActive(_carriedCount > 0);
+        }
+
+        // ---------- Visual (primitives, collider-free) ----------
+
+        private void BuildVisual(Color shirt, Color cap)
+        {
+            var skin = new Color(0.92f, 0.72f, 0.55f);
+            var pants = new Color(0.22f, 0.26f, 0.38f);
+            var shoes = new Color(0.16f, 0.14f, 0.13f);
+            Color shirtDark = shirt * 0.75f;
+
+            _body = new GameObject("Body").transform;
+            _body.SetParent(transform, false);
+
+            // Legs on hip pivots so they can swing.
+            _legLeft = LimbPivot(_body, new Vector3(-0.12f, 0.8f, 0f));
+            _legRight = LimbPivot(_body, new Vector3(0.12f, 0.8f, 0f));
+            foreach (Transform leg in new[] { _legLeft, _legRight })
+            {
+                Part(PrimitiveType.Capsule, new Vector3(0f, -0.36f, 0f),
+                    new Vector3(0.17f, 0.38f, 0.17f), pants, leg);
+                Part(PrimitiveType.Cube, new Vector3(0f, -0.76f, 0.05f),
+                    new Vector3(0.17f, 0.09f, 0.3f), shoes, leg);
+            }
+
+            // Torso + belt.
+            Part(PrimitiveType.Capsule, new Vector3(0f, 1.14f, 0f),
+                new Vector3(0.54f, 0.42f, 0.38f), shirt, _body);
+            Part(PrimitiveType.Cube, new Vector3(0f, 0.88f, 0f),
+                new Vector3(0.46f, 0.12f, 0.34f), shirtDark, _body);
+
+            // Arms on shoulder pivots.
+            _armLeft = LimbPivot(_body, new Vector3(-0.35f, 1.4f, 0f));
+            _armRight = LimbPivot(_body, new Vector3(0.35f, 1.4f, 0f));
+            foreach (Transform arm in new[] { _armLeft, _armRight })
+            {
+                Part(PrimitiveType.Capsule, new Vector3(0f, -0.28f, 0f),
+                    new Vector3(0.14f, 0.32f, 0.14f), shirt, arm);
+                Part(PrimitiveType.Sphere, new Vector3(0f, -0.62f, 0f),
+                    new Vector3(0.17f, 0.17f, 0.17f), skin, arm);
+            }
+
+            // Head + cap with brim.
+            Part(PrimitiveType.Sphere, new Vector3(0f, 1.74f, 0f),
+                new Vector3(0.42f, 0.46f, 0.42f), skin, _body);
+            Part(PrimitiveType.Sphere, new Vector3(0f, 1.9f, 0f),
+                new Vector3(0.47f, 0.24f, 0.47f), cap, _body);
+            Part(PrimitiveType.Cube, new Vector3(0f, 1.86f, 0.27f),
+                new Vector3(0.34f, 0.05f, 0.26f), cap, _body);
+
+            // Carried stack of cans in front of the chest.
+            _carryStack = new GameObject("CarryStack");
+            _carryStack.transform.SetParent(_body, false);
+            _carryStack.transform.localPosition = new Vector3(0f, 1.02f, 0.44f);
+            Part(PrimitiveType.Cylinder, new Vector3(-0.11f, 0f, 0f),
+                new Vector3(0.17f, 0.12f, 0.17f),
+                new Color(0.78f, 0.8f, 0.84f), _carryStack.transform);
+            Part(PrimitiveType.Cylinder, new Vector3(0.11f, 0f, 0f),
+                new Vector3(0.17f, 0.12f, 0.17f),
+                new Color(0.75f, 0.25f, 0.2f), _carryStack.transform);
+            Part(PrimitiveType.Cylinder, new Vector3(0f, 0.25f, 0f),
+                new Vector3(0.17f, 0.12f, 0.17f),
+                new Color(0.2f, 0.45f, 0.8f), _carryStack.transform);
+            _carryStack.SetActive(false);
+        }
+
+        private static Transform LimbPivot(Transform parent, Vector3 position)
+        {
+            var pivot = new GameObject("Limb").transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = position;
+            return pivot;
+        }
+
+        private static void Part(PrimitiveType type, Vector3 position,
+            Vector3 scale, Color color, Transform parent)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localScale = scale;
+            var collider = go.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+                renderer.material = DefaultMaterial.Shared(color);
+        }
+    }
+}

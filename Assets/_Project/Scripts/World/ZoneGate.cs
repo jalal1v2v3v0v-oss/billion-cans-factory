@@ -4,16 +4,19 @@ using BillionCansFactory.Core;
 using BillionCansFactory.Economy;
 using BillionCansFactory.Player;
 using BillionCansFactory.Progression;
+using BillionCansFactory.UI;
 using UnityEngine;
 
 namespace BillionCansFactory.World
 {
     /// <summary>
-    /// Phase D: the locked gate to the South Yard. Interacting shows the
-    /// requirement (coins + processed cans); when affordable it spends the
-    /// coins, unlocks the zone, removes the fence and reveals the second,
-    /// richer pile. State survives save/load through UnlockService
+    /// Phase D + content batch: the locked gate to a yard zone
+    /// (South Yard, East Yard). Interacting shows the requirement
+    /// (coins + processed cans); when affordable it spends the coins,
+    /// unlocks the zone, removes the fence and reveals the richer
+    /// pile. State survives save/load through UnlockService
     /// (SaveData.unlockedZones); RefreshState is called on load.
+    /// The zone id/name come from the requirement, never hardcoded.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class ZoneGate : MonoBehaviour, IInteractable
@@ -23,11 +26,12 @@ namespace BillionCansFactory.World
         private GameObject _pileGO;
 
         public string InteractionLabel => IsUnlocked
-            ? "South Yard (open)"
-            : $"Unlock South Yard — {_requirement?.CostMoney ?? 0} coins";
+            ? $"{_requirement?.DisplayName ?? "Yard"} (open)"
+            : $"Unlock {_requirement?.DisplayName ?? "Yard"} — {_requirement?.CostMoney ?? 0} coins";
 
         public bool IsUnlocked =>
-            ServiceRegistry.Get<UnlockService>()?.IsUnlocked("south_yard") ?? false;
+            _requirement != null &&
+            (ServiceRegistry.Get<UnlockService>()?.IsUnlocked(_requirement.ZoneId) ?? false);
 
         public void Setup(UnlockService.ZoneRequirement requirement, GameObject fence, GameObject pileGO)
         {
@@ -57,12 +61,12 @@ namespace BillionCansFactory.World
 
             if (!unlocks.CanUnlock(_requirement, wallet.Balance, counter.Processed))
             {
-                long missingCoins = _requirement.CostMoney - wallet.Balance;
-                long missingProcessed = _requirement.RequiredProcessed - counter.Processed;
-                string need = string.Empty;
-                if (missingCoins > 0) need += $"{missingCoins} more coins";
-                if (missingProcessed > 0) need += (need.Length > 0 ? " and " : "") + $"{missingProcessed} more processed cans";
-                GameEvents.RaiseToast($"South Yard needs {need}.");
+                long missingCoins = System.Math.Max(0,
+                    _requirement.CostMoney - wallet.Balance);
+                long missingProcessed = System.Math.Max(0,
+                    _requirement.RequiredProcessed - counter.Processed);
+                GameEvents.RaiseToast(Strings.ZoneNeeds(
+                    _requirement.ZoneId, missingCoins, missingProcessed));
                 return;
             }
 
@@ -70,7 +74,7 @@ namespace BillionCansFactory.World
             {
                 GameEvents.RaiseZoneUnlocked(_requirement.ZoneId);
                 RefreshState();
-                GameEvents.RaiseToast("South Yard unlocked! A richer pile awaits.");
+                GameEvents.RaiseToast(Strings.ZoneUnlocked(_requirement.ZoneId));
                 AudioManager.PlayUnlock();
                 Haptics.Play();
             }

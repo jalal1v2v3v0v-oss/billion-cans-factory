@@ -10,6 +10,7 @@ using BillionCansFactory.Progression;
 using BillionCansFactory.Save;
 using BillionCansFactory.UI;
 using BillionCansFactory.VFX;
+using BillionCansFactory.Workers;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -51,6 +52,10 @@ namespace BillionCansFactory.World
         private ShopPanel _shopPanel;
         private SettingsPanel _settingsPanel;
         private ZoneGate _southGate;
+        private ZoneGate _eastGate;
+        private CanWorldSpawner _pile;
+        private SorterMachine _sorter;
+        private WorkerManager _workers;
         private Transform _playerTransform;
         private SaveService _saveService;
         private FactoryGraph _factoryGraph;
@@ -71,6 +76,7 @@ namespace BillionCansFactory.World
             BuildRoad();
             BuildScenery();
             var pile = BuildPile();
+            _pile = pile;
             BuildKiosk();
             BuildFactory();
             BuildFactoryShell();
@@ -82,6 +88,8 @@ namespace BillionCansFactory.World
             BuildQuality();
             BuildSettingsPanel();
             BuildSouthYard();
+            BuildEastYard();
+            BuildWorkers();
             BuildAutoSave();
             RestoreSaveIfRequested();
             GameEvents.RaiseGameStateChanged(GameState.Playing);
@@ -431,7 +439,8 @@ namespace BillionCansFactory.World
         }
 
         /// <summary>3D sign text (legacy TextMesh, built-in font, no assets).</summary>
-        private static void AddSign(string name, string text, Vector3 position, int fontSize, Color color)
+        private static void AddSign(string name, string text, Vector3 position, int fontSize, Color color,
+            float yawDegrees = 180f)
         {
             var go = new GameObject(name);
             go.transform.position = position;
@@ -446,7 +455,7 @@ namespace BillionCansFactory.World
             // Build #11 proved the legacy TextMesh reads mirrored from
             // the player side (its readable face points -Z). Turn it
             // 180° around Y so the text reads correctly from the front.
-            go.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            go.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
         }
 
         private void BuildRoad()
@@ -490,7 +499,7 @@ namespace BillionCansFactory.World
 
             // Round trees + pines, varied sizes/greens.
             CreateTree(new Vector3(-12f, 0f, 2f), 1.1f, 0);
-            CreateTree(new Vector3(12f, 0f, 0f), 0.95f, 1);
+            CreateTree(new Vector3(-4f, 0f, 10.5f), 0.95f, 1); // moved: East Yard pile sits at (11, 0.5)
             CreateTree(new Vector3(-14f, 0f, -2f), 1.25f, 2);
             CreateTree(new Vector3(14f, 0f, 10f), 1.05f, 1);
             CreateTree(new Vector3(-10f, 0f, 12f), 0.9f, 0);
@@ -532,7 +541,7 @@ namespace BillionCansFactory.World
                 new Vector3(7f, 0.02f, 5f), new Color(0.48f, 0.6f, 0.32f), removeCollider: true);
             CreateBox("PatchC", new Vector3(-11f, 0.01f, -5f),
                 new Vector3(5f, 0.02f, 4f), new Color(0.47f, 0.57f, 0.31f), removeCollider: true);
-            CreateBox("PatchD", new Vector3(12f, 0.01f, 4f),
+            CreateBox("PatchD", new Vector3(-2.5f, 0.01f, 9.5f),
                 new Vector3(4.5f, 0.02f, 5f), new Color(0.44f, 0.56f, 0.3f), removeCollider: true);
 
             BuildPerimeterFence();
@@ -553,15 +562,32 @@ namespace BillionCansFactory.World
             foreach (float y in new[] { 0.45f, 0.9f })
                 CreateBox("FenceRail", new Vector3(0f, y, 13f),
                     new Vector3(30.2f, 0.1f, 0.07f), rail, removeCollider: true);
-            // Side runs x = ±15, z -6..13.
+            // Side runs x = ±15, z -6..13. The east run leaves a gap
+            // (z -1.2..2.2) for the East Yard gate; BuildEastYard fills
+            // it with the removable gate fence.
             foreach (float sx in new[] { -15f, 15f })
             {
                 for (float z = -6f; z <= 13.01f; z += 2.375f)
+                {
+                    if (sx > 0f && z > -1.2f && z < 2.2f) continue;
                     CreateBox("FencePost", new Vector3(sx, 0.55f, z),
                         new Vector3(0.16f, 1.1f, 0.16f), post, removeCollider: true);
+                }
                 foreach (float y in new[] { 0.45f, 0.9f })
-                    CreateBox("FenceRail", new Vector3(sx, y, 3.5f),
-                        new Vector3(0.07f, 0.1f, 19.2f), rail, removeCollider: true);
+                {
+                    if (sx < 0f)
+                    {
+                        CreateBox("FenceRail", new Vector3(sx, y, 3.5f),
+                            new Vector3(0.07f, 0.1f, 19.2f), rail, removeCollider: true);
+                    }
+                    else
+                    {
+                        CreateBox("FenceRail", new Vector3(sx, y, -3.6f),
+                            new Vector3(0.07f, 0.1f, 4.8f), rail, removeCollider: true);
+                        CreateBox("FenceRail", new Vector3(sx, y, 7.6f),
+                            new Vector3(0.07f, 0.1f, 10.8f), rail, removeCollider: true);
+                    }
+                }
             }
         }
 
@@ -592,6 +618,7 @@ namespace BillionCansFactory.World
                 if ((x + 6f) * (x + 6f) + (z + 6f) * (z + 6f) < 30f) return false; // pile
                 if ((x - 10f) * (x - 10f) + (z - 8f) * (z - 8f) < 30f) return false; // south pile
                 if ((x - 6f) * (x - 6f) + (z + 4f) * (z + 4f) < 7f) return false; // kiosk
+                if ((x - 11f) * (x - 11f) + (z - 0.5f) * (z - 0.5f) < 20f) return false; // east pile
                 return true;
             }
 
@@ -783,6 +810,7 @@ namespace BillionCansFactory.World
                 new Vector3(16f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
                 new Color(0.2f, 0.7f, 0.3f), 2f);
 
+            _sorter = sorter;
             var graphGO = new GameObject("FactoryGraph");
             _factoryGraph = graphGO.AddComponent<FactoryGraph>();
             _factoryGraph.Link(sorter, conv1);
@@ -1140,6 +1168,91 @@ namespace BillionCansFactory.World
             _southGate.Setup(requirement, fenceGO, pileGO);
         }
 
+        private void BuildEastYard()
+        {
+            // Third zone (content batch): the richest pile (85%
+            // aluminum) on the east side, inside the perimeter fence.
+            // Space there is tight (kiosk west, South Yard south), so
+            // the mound is smaller (radius 3) and the gate sits in the
+            // east fence line at x = 15, facing the yard. Like the
+            // South Yard, the inactive pile is the real lock; the gate
+            // fence in the perimeter gap is the visual cue.
+            var pileGO = new GameObject("EastCanPile");
+            pileGO.transform.position = new Vector3(11f, 0f, 0.5f);
+            pileGO.SetActive(false); // configure before Awake builds it
+            var pileCollider = pileGO.AddComponent<SphereCollider>();
+            pileCollider.center = new Vector3(0f, 1f, 0f);
+            pileCollider.radius = 3.4f;
+            var spawner = pileGO.AddComponent<CanWorldSpawner>();
+            spawner.ConfigurePile(3f, 1.9f, 20);
+            spawner.SetWeights(new[] { 0.85f, 0.10f, 0.04f, 0.01f });
+            DressPile(pileGO, 40, 555013, 3f, 1.9f);
+            // Golden marker ring so the rich pile reads at a glance.
+            CreatePrim("EastPileRing", PrimitiveType.Cylinder,
+                new Vector3(0f, 0.03f, 0f), new Vector3(6.6f, 0.03f, 6.6f),
+                new Color(0.85f, 0.68f, 0.2f), parent: pileGO.transform,
+                castShadow: false);
+
+            // Removable fence filling the east perimeter gap.
+            var fenceGO = new GameObject("EastYardFence");
+            var fenceWood = new Color(0.55f, 0.4f, 0.2f);
+            foreach (float y in new[] { 0.45f, 0.9f })
+                CreateBox("EastGateRail", new Vector3(15f, y, 0.5f),
+                    new Vector3(0.07f, 0.1f, 3.4f), fenceWood,
+                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+            foreach (float z in new[] { -0.6f, 0.5f, 1.6f })
+                CreateBox("EastGatePost", new Vector3(15f, 0.55f, z),
+                    new Vector3(0.16f, 1.1f, 0.16f), new Color(0.42f, 0.3f, 0.17f),
+                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+
+            var gateGO = new GameObject("EastYardGate");
+            gateGO.transform.position = new Vector3(15f, 0f, 0.5f);
+            var gateCollider = gateGO.AddComponent<BoxCollider>();
+            gateCollider.center = new Vector3(0f, 1f, 0f);
+            gateCollider.size = new Vector3(0.6f, 2f, 2.6f);
+            // Sign board + text facing west into the yard (yaw 90 puts
+            // the TextMesh readable face toward -X).
+            CreateBox("EastGateSign", new Vector3(14.88f, 1.85f, 0.5f),
+                new Vector3(0.1f, 0.55f, 2.2f), new Color(0.85f, 0.7f, 0.2f),
+                removeCollider: true);
+            AddSign("EastYardSign", "EAST YARD",
+                new Vector3(14.8f, 1.85f, 0.5f), 64,
+                new Color(0.16f, 0.12f, 0.05f), yawDegrees: 90f);
+            var gateWood = new Color(0.42f, 0.3f, 0.17f);
+            foreach (float sz in new[] { -1.35f, 1.35f })
+            {
+                CreateCyl("EastGatePost", new Vector3(0f, 1.15f, sz),
+                    0.11f, 2.3f, gateWood, parent: gateGO.transform);
+                CreatePrim("EastGatePostCap", PrimitiveType.Sphere,
+                    new Vector3(0f, 2.36f, sz), new Vector3(0.3f, 0.22f, 0.3f),
+                    new Color(0.85f, 0.7f, 0.2f), parent: gateGO.transform);
+            }
+            CreatePrim("EastGateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
+                new Vector3(0.24f, 0.2f, 3.1f), gateWood, parent: gateGO.transform);
+            _eastGate = gateGO.AddComponent<ZoneGate>();
+            var requirement = new UnlockService.ZoneRequirement
+            {
+                ZoneId = "east_yard",
+                DisplayName = "East Yard",
+                CostMoney = 1000,
+                RequiredProcessed = 300,
+                RequiredZoneId = string.Empty,
+            };
+            _eastGate.Setup(requirement, fenceGO, pileGO);
+        }
+
+        private void BuildWorkers()
+        {
+            // Hired crew (content batch): count/speed come from the
+            // hire_worker / worker_speed upgrade levels via the
+            // applier, on purchase and on save load alike.
+            var workersGO = new GameObject("WorkerManager");
+            var workers = workersGO.AddComponent<WorkerManager>();
+            workers.Bind(_pile, _sorter);
+            _workers = workers;
+            _applier?.BindWorkers(workers);
+        }
+
         private void BuildAutoSave()
         {
             _saveService = ServiceRegistry.Get<SaveService>();
@@ -1178,7 +1291,18 @@ namespace BillionCansFactory.World
                     ? new List<string>(missions.SnapshotCompleted())
                     : new List<string>(),
                 activeMissionId = missions?.ActiveMission?.missionId ?? string.Empty,
+                workerCarriedCans = _workers != null ? _workers.CarriedCount : 0,
             };
+
+            // JsonUtility skips Dictionary fields: mirror upgrade
+            // levels + mission progress into serializable entry lists
+            // or they silently never persist (content batch find).
+            foreach (var pair in data.upgradeLevels)
+                data.upgradeLevelEntries.Add(new SaveData.SaveUpgradeEntry
+                    { upgradeId = pair.Key, level = pair.Value });
+            foreach (var pair in data.missionProgress)
+                data.missionProgressEntries.Add(new SaveData.SaveMissionEntry
+                    { missionId = pair.Key, progress = pair.Value });
 
             // Settings (Phase E): the live GameSettings are the source.
             GameSettings.WriteTo(data);
@@ -1247,6 +1371,36 @@ namespace BillionCansFactory.World
             }
         }
 
+        /// <summary>Upgrade levels from the serializable entry list,
+        /// falling back to the (never-serialized) dictionary.</summary>
+        private static Dictionary<string, int> ReadUpgradeLevels(SaveData data)
+        {
+            if (data.upgradeLevelEntries != null && data.upgradeLevelEntries.Count > 0)
+            {
+                var levels = new Dictionary<string, int>();
+                foreach (var entry in data.upgradeLevelEntries)
+                    if (!string.IsNullOrEmpty(entry.upgradeId))
+                        levels[entry.upgradeId] = entry.level;
+                return levels;
+            }
+            return data.upgradeLevels ?? new Dictionary<string, int>();
+        }
+
+        /// <summary>Mission progress from the serializable entry list,
+        /// falling back to the (never-serialized) dictionary.</summary>
+        private static Dictionary<string, long> ReadMissionProgress(SaveData data)
+        {
+            if (data.missionProgressEntries != null && data.missionProgressEntries.Count > 0)
+            {
+                var progress = new Dictionary<string, long>();
+                foreach (var entry in data.missionProgressEntries)
+                    if (!string.IsNullOrEmpty(entry.missionId))
+                        progress[entry.missionId] = entry.progress;
+                return progress;
+            }
+            return data.missionProgress ?? new Dictionary<string, long>();
+        }
+
         private void RestoreSaveIfRequested()
         {
             if (!MainMenuController.ContinueRequested) return;
@@ -1265,14 +1419,21 @@ namespace BillionCansFactory.World
             QualityManager.ApplyLevel(GameSettings.QualityLevel);
 
             ServiceRegistry.Get<Wallet>()?.Restore(data.balance);
-            ServiceRegistry.Get<CanCounterService>()?.Restore(
+            var counterService = ServiceRegistry.Get<CanCounterService>();
+            counterService?.Restore(
                 data.totalGenerated, data.remaining, data.collected,
                 data.processed, data.rejected, data.inTransit);
-            ServiceRegistry.Get<UpgradeService>()?.RestoreLevels(data.upgradeLevels);
+            // Cans that were in workers' hands return to the pile:
+            // the fresh crew starts empty-handed, so nothing strands
+            // inside inTransit after a load.
+            if (data.workerCarriedCans > 0)
+                counterService?.RegisterReturnedToWorld(data.workerCarriedCans);
+            ServiceRegistry.Get<UpgradeService>()?.RestoreLevels(
+                ReadUpgradeLevels(data));
             ServiceRegistry.Get<UnlockService>()?.Restore(
                 new HashSet<string>(data.unlockedZones ?? new List<string>()));
             _missionTracker?.RestoreFromSave(
-                data.missionProgress ?? new Dictionary<string, long>(),
+                ReadMissionProgress(data),
                 new HashSet<string>(data.completedMissions ?? new List<string>()),
                 data.activeMissionId);
 
@@ -1280,8 +1441,9 @@ namespace BillionCansFactory.World
             // now so speeds, capacity and prices match the save.
             _applier?.ApplyAll();
 
-            // South Yard gate (Phase D): match the restored unlock state.
+            // Yard gates: match the restored unlock state.
             _southGate?.RefreshState();
+            _eastGate?.RefreshState();
 
             // Machine buffers (Phase C): restore each machine's input and
             // output queues by id. Unknown ids (older saves) are skipped.
@@ -1440,15 +1602,14 @@ namespace BillionCansFactory.World
         /// it reads as a pile of cans, not a grey dome. Deterministic
         /// (seeded System.Random — never touches UnityEngine.Random,
         /// which gameplay rolls depend on). Parented to the pile GO so
-        /// the South Yard pile's cans hide/show with the zone. The
-        /// mound dome math mirrors CanWorldSpawner (radius 4, height
-        /// 2.2); cans sit slightly sunk into the surface.
+        /// the South/East Yard piles' cans hide/show with the zone.
+        /// The mound dome math mirrors CanWorldSpawner; cans sit
+        /// slightly sunk into the surface.
         /// </summary>
-        private static void DressPile(GameObject pileGO, int canCount, int seed)
+        private static void DressPile(GameObject pileGO, int canCount, int seed,
+            float pileRadius = 4f, float moundHeight = 2.2f)
         {
             var rng = new System.Random(seed);
-            const float pileRadius = 4f;
-            const float moundHeight = 2.2f;
             for (int i = 0; i < canCount; i++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -1471,7 +1632,7 @@ namespace BillionCansFactory.World
             for (int i = 0; i < canCount / 3; i++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = pileRadius + 0.2f + (float)rng.NextDouble() * 1.1f;
+                float r = pileRadius + 0.2f + (float)rng.NextDouble() * pileRadius * 0.28f;
                 var pos = new Vector3(Mathf.Cos(angle) * r, 0.09f,
                     Mathf.Sin(angle) * r);
                 var tilt = new Vector3(90f,

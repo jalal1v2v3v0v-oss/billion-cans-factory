@@ -3,6 +3,7 @@ using BillionCansFactory.Core;
 using BillionCansFactory.Factory;
 using BillionCansFactory.Machines;
 using BillionCansFactory.Player;
+using BillionCansFactory.Workers;
 using UnityEngine;
 
 namespace BillionCansFactory.Economy
@@ -20,7 +21,9 @@ namespace BillionCansFactory.Economy
     ///   machine_capacity  +2 buffer slots / port (base 120)
     ///   conveyor_speed    +15% belt speed        (base 90)
     ///   sell_price        +10% sell price        (base 150)
-    /// Every line: max level 5, cost growth x1.6 per level.
+    ///   hire_worker       +1 worker, max 3       (base 250, content batch)
+    ///   worker_speed      +15% worker speed      (base 120, content batch)
+    /// Cost growth x1.6 per level on every line.
     /// </summary>
     public class UpgradeApplier : MonoBehaviour
     {
@@ -31,6 +34,7 @@ namespace BillionCansFactory.Economy
         private UpgradeService _upgrades;
         private PlayerInventory _inventory;
         private PlayerController _controller;
+        private WorkerManager _workers;
         private readonly List<UpgradeDefinition> _catalog = new List<UpgradeDefinition>();
         private readonly List<MachineBase> _machines = new List<MachineBase>();
 
@@ -46,6 +50,14 @@ namespace BillionCansFactory.Economy
         {
             _inventory = inventory;
             _controller = controller;
+        }
+
+        /// <summary>Workers are built after the applier; binding also
+        /// applies the current levels so a restored save shows its crew.</summary>
+        public void BindWorkers(WorkerManager workers)
+        {
+            _workers = workers;
+            ApplyAll();
         }
 
         public void RegisterMachines(IEnumerable<MachineBase> machines)
@@ -87,6 +99,12 @@ namespace BillionCansFactory.Economy
                 case UpgradeKind.SellPrice:
                     EconomyService.SellPriceMultiplier = 1f + level * def.effectPerLevel;
                     break;
+                case UpgradeKind.WorkerCount:
+                    _workers?.SetWorkerCount(level);
+                    break;
+                case UpgradeKind.WorkerSpeed:
+                    _workers?.SetSpeedMultiplier(1f + level * def.effectPerLevel);
+                    break;
             }
         }
 
@@ -98,6 +116,8 @@ namespace BillionCansFactory.Economy
             _catalog.Add(CreateDefinition("machine_capacity", "Bigger Buffers", UpgradeKind.MachineCapacity, 5, 120, 2f));
             _catalog.Add(CreateDefinition("conveyor_speed", "Faster Belts", UpgradeKind.ConveyorSpeed, 5, 90, 0.15f));
             _catalog.Add(CreateDefinition("sell_price", "Better Prices", UpgradeKind.SellPrice, 5, 150, 0.1f));
+            _catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 3, 250, 1f));
+            _catalog.Add(CreateDefinition("worker_speed", "Worker Speed", UpgradeKind.WorkerSpeed, 5, 120, 0.15f));
         }
 
         private static UpgradeDefinition CreateDefinition(string id, string name, UpgradeKind kind,
