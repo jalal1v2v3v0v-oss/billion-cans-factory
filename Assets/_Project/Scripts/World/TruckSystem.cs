@@ -7,6 +7,7 @@ using BillionCansFactory.Factory;
 using BillionCansFactory.Machines;
 using BillionCansFactory.Player;
 using BillionCansFactory.UI;
+using BillionCansFactory.VFX;
 using UnityEngine;
 
 namespace BillionCansFactory.World
@@ -51,6 +52,8 @@ namespace BillionCansFactory.World
         private TruckState _state = TruckState.Away;
         private float _autoTimer = AutoTruckInterval;
         private float _loadTimer;
+        private float _clatterTimer;
+        private long _knownPallets = -1; // Batch G pallet thunk
 
         private Transform _truck;
         private readonly List<Transform> _wheels = new List<Transform>();
@@ -93,6 +96,7 @@ namespace BillionCansFactory.World
         {
             _packer = packer;
             BuildDock();
+            _knownPallets = FullPallets;
             RefreshVisuals();
         }
 
@@ -145,6 +149,8 @@ namespace BillionCansFactory.World
                 _truck.gameObject.SetActive(true);
             }
             GameEvents.RaiseToast(Strings.TruckCalled);
+            // Batch G: distant horn as it sets off (spatial).
+            AudioManager.PlayTruckHorn(TruckAway);
         }
 
         // ---------- Save / prestige ----------
@@ -158,6 +164,7 @@ namespace BillionCansFactory.World
             if (batches != null)
                 foreach (var batch in batches)
                     if (batch.IsValid) _storage.Add(batch);
+            _knownPallets = FullPallets; // no thunk for restored pallets
             RefreshVisuals();
         }
 
@@ -166,6 +173,7 @@ namespace BillionCansFactory.World
         public void ClearStorage()
         {
             _storage.Clear();
+            _knownPallets = 0;
             _state = TruckState.Away;
             _autoTimer = AutoTruckInterval;
             if (_truck != null) _truck.gameObject.SetActive(false);
@@ -192,12 +200,24 @@ namespace BillionCansFactory.World
                     {
                         _state = TruckState.Loading;
                         _loadTimer = 4f;
+                        _clatterTimer = 0f;
                         GameEvents.RaiseToast(
                             Strings.TruckArrived(FullPallets));
-                        AudioManager.PlayClick();
+                        AudioManager.PlayTruckHorn(TruckPark);
                     }
                     break;
                 case TruckState.Loading:
+                    // Batch G: loading clatter + dust puffs at the pad.
+                    _clatterTimer -= dt;
+                    if (_clatterTimer <= 0f)
+                    {
+                        _clatterTimer = 0.85f;
+                        AudioManager.PlayTruckClatter(TruckPark);
+                        PolishFx.Burst(
+                            PadCenter + new Vector3(2.6f, 0.5f, 0f),
+                            new Color(0.78f, 0.72f, 0.62f),
+                            10, 1.1f, 0.3f, 0.8f, 0.15f);
+                    }
                     _loadTimer -= dt;
                     if (_loadTimer <= 0f)
                     {
@@ -375,11 +395,13 @@ namespace BillionCansFactory.World
                 float z = gz * spacing - offset;
                 Part(parent, PrimitiveType.Cylinder,
                     new Vector3(x, baseY + 0.17f, z),
-                    new Vector3(0.16f, 0.17f, 0.16f), color);
+                    new Vector3(0.16f, 0.17f, 0.16f), color,
+                    castShadow: false);
                 Part(parent, PrimitiveType.Cylinder,
                     new Vector3(x, baseY + 0.345f, z),
                     new Vector3(0.13f, 0.012f, 0.13f),
-                    new Color(0.82f, 0.84f, 0.88f));
+                    new Color(0.82f, 0.84f, 0.88f),
+                    castShadow: false);
             }
         }
 
@@ -451,6 +473,10 @@ namespace BillionCansFactory.World
         private void RefreshVisuals()
         {
             long pallets = FullPallets;
+            // Batch G: a pallet just completed (50th can stored).
+            if (_knownPallets >= 0 && pallets > _knownPallets)
+                AudioManager.PlayPalletThunk();
+            _knownPallets = pallets;
             long remainder = StoredCans % CansPerPallet;
             for (int i = 0; i < _palletVisuals.Count; i++)
             {
@@ -471,7 +497,7 @@ namespace BillionCansFactory.World
 
         private static GameObject Part(Transform parent, PrimitiveType type,
             Vector3 localPos, Vector3 scale, Color color,
-            bool emissive = false)
+            bool emissive = false, bool castShadow = true)
         {
             var go = GameObject.CreatePrimitive(type);
             go.transform.SetParent(parent, false);
@@ -481,9 +507,14 @@ namespace BillionCansFactory.World
             if (collider != null) Destroy(collider);
             var renderer = go.GetComponent<MeshRenderer>();
             if (renderer != null)
+            {
                 renderer.material = emissive
                     ? DefaultMaterial.Emissive(color, 0.7f)
                     : DefaultMaterial.Shared(color);
+                if (!castShadow)
+                    renderer.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             return go;
         }
 

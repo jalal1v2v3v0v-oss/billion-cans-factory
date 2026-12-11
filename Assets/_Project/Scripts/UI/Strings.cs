@@ -497,6 +497,47 @@ namespace BillionCansFactory.UI
             T($"Achievements: {unlocked}/{total}  (+{Num(coinsEarned)} coins earned)",
               $"الإنجازات: {unlocked}/{total}  (+{Num(coinsEarned)} عملة مكتسبة)");
 
+        // ---------- Batch G: first-minute tutorial ----------
+        public static string Skip => T("Skip", "تخطَّ");
+        public static string ReplayTutorial =>
+            T("Replay tutorial", "إعادة التعليم");
+        public static string TutorialTitle =>
+            T("Tutorial", "التعليم");
+        /// <summary>Step counter prefix; text is already display-shaped
+        /// by the Tutorial* strings, so no second shaping pass here.</summary>
+        public static string TutorialStep(int step, int total, string text) =>
+            $"({step}/{total})  {text}";
+        public static string TutorialMove =>
+            T("Welcome! Drag the left stick to walk around.",
+              "أهلاً بك! حرّك العصا اليسرى للمشي.");
+        public static string TutorialCollect =>
+            T("Follow the arrow to the can heap and tap USE to collect cans.",
+              "اتبع السهم إلى كومة العلب واضغط «استخدام» لجمع العلب.");
+        public static string TutorialSell =>
+            T("Take your cans to the green SELL kiosk and sell them.",
+              "خذ علبك إلى كشك البيع الأخضر وبِعها.");
+        public static string TutorialFeedCollect =>
+            T("Collect a few more cans from the heap for the factory line.",
+              "اجمع بعض العلب الإضافية من الكومة لخط المصنع.");
+        public static string TutorialFeed =>
+            T("Feed the cans into the Sorter — the line sorts, washes, " +
+              "dries, crushes, recycles and packs them.",
+              "أدخل العلب في الفرازة — الخط يفرز ويغسل ويجفف ويسحق " +
+              "ويدوّر ويعبّئ.");
+        public static string TutorialShopEarn(long needed) =>
+            T($"Earn {needed} coins by selling or feeding cans, then open " +
+              "the Shop (top right).",
+              $"اربح {needed} عملة بالبيع أو تغذية الخط، ثم افتح المتجر " +
+              "(أعلى اليمين).");
+        public static string TutorialShop =>
+            T("Open the Shop (top right) and buy your first upgrade.",
+              "افتح المتجر (أعلى اليمين) واشترِ أول ترقية.");
+        public static string TutorialDone =>
+            T("Tutorial complete — collect, sell, feed the line, upgrade. " +
+              "One billion cans await!",
+              "اكتمل التعليم — اجمع وبِع وغذِّ الخط وطوّر. " +
+              "مليار علبة بانتظارك!");
+
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>
             T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");

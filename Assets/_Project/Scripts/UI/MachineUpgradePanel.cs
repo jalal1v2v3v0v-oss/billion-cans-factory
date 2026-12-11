@@ -111,7 +111,7 @@ namespace BillionCansFactory.UI
             GameEvents.RaiseToast(Strings.MachineUpgraded(
                 Strings.MachineName(_machine.DisplayName),
                 _machine.UpgradeLevel));
-            AudioManager.PlayBuy();
+            AudioManager.PlayMachineUpgrade(); // Batch G clank
             Haptics.Play();
             Refresh();
         }

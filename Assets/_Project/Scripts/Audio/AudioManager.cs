@@ -31,6 +31,11 @@ namespace BillionCansFactory.Audio
         private const float MusicVolume = 0.32f;
 
         private readonly List<AudioSource> _sources = new List<AudioSource>();
+        // Batch G spatial one-shots (truck horn/clatter): child GOs so
+        // each source can sit at the sound's world position.
+        private readonly List<AudioSource> _spatialSources =
+            new List<AudioSource>();
+        private int _nextSpatial;
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private readonly Dictionary<string, float> _lastPlayed = new Dictionary<string, float>();
         private AudioSource _musicSource;
@@ -54,6 +59,18 @@ namespace BillionCansFactory.Audio
                 var source = gameObject.AddComponent<AudioSource>();
                 source.playOnAwake = false;
                 _sources.Add(source);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var spatialGO = new GameObject("SpatialSource" + i);
+                spatialGO.transform.SetParent(transform, false);
+                var spatial = spatialGO.AddComponent<AudioSource>();
+                spatial.playOnAwake = false;
+                spatial.spatialBlend = 1f;
+                spatial.rolloffMode = AudioRolloffMode.Linear;
+                spatial.minDistance = 4f;
+                spatial.maxDistance = 60f;
+                _spatialSources.Add(spatial);
             }
             _musicSource = gameObject.AddComponent<AudioSource>();
             _musicSource.playOnAwake = false;
@@ -90,6 +107,46 @@ namespace BillionCansFactory.Audio
         public static void PlayMachineDone() => Play("machine", 0.3f, 0.45f);
         public static void PlayFootstep(bool running) =>
             Play("footstep", 0.18f, running ? 0.32f : 0.22f);
+
+        // Batch G sounds. Truck horn/clatter are spatial (heard from
+        // the dock); the rest are UI/feedback one-shots.
+        public static void PlayTruckHorn(Vector3 position) =>
+            PlayAt("truck_horn", position, 0.5f, 0.9f);
+        public static void PlayTruckClatter(Vector3 position) =>
+            PlayAt("truck_clatter", position, 0.3f, 0.8f);
+        public static void PlayPalletThunk() => Play("pallet", 0.2f, 0.85f);
+        public static void PlayContractDone() =>
+            Play("contract", 0.1f, 0.95f);
+        public static void PlayLevelUp() => Play("levelup", 0.1f, 1f);
+        public static void PlayMachineUpgrade() =>
+            Play("machine_upgrade", 0.08f, 0.9f);
+        public static void PlayZoneUnlock() =>
+            Play("zone_unlock", 0.1f, 1f);
+
+        private static void PlayAt(string name, Vector3 position,
+            float minIntervalSeconds, float volume)
+        {
+            if (Instance == null || GameSettings.Muted) return;
+            Instance.PlayAtInternal(name, position,
+                minIntervalSeconds, volume);
+        }
+
+        private void PlayAtInternal(string name, Vector3 position,
+            float minIntervalSeconds, float volume)
+        {
+            if (!_clips.TryGetValue(name, out var clip) || clip == null)
+                return;
+            if (_lastPlayed.TryGetValue(name, out float last) &&
+                Time.time - last < minIntervalSeconds) return;
+            _lastPlayed[name] = Time.time;
+            var source = _spatialSources[_nextSpatial];
+            _nextSpatial = (_nextSpatial + 1) % _spatialSources.Count;
+            source.transform.position = position;
+            source.clip = clip;
+            source.volume = volume;
+            source.pitch = 1f;
+            source.Play();
+        }
 
         /// <summary>Looping factory hum for the spatial ambience
         /// source by the line (round 2). Generated once, cached.</summary>
@@ -212,6 +269,92 @@ namespace BillionCansFactory.Audio
                 // Soft two-note chime, long decay.
                 AddTone(d, 0f, 659.25f, 0.6f, 0.26f, new[] { 1f, 0.3f, 0.1f }, 6f);
                 AddTone(d, 0.09f, 987.77f, 0.55f, 0.2f, new[] { 1f, 0.25f }, 6.5f);
+            });
+
+            // ---------- Batch G ----------
+            _clips["truck_horn"] = Render(0.7f, d =>
+            {
+                // Dual-tone air horn (minor third), sustained with a
+                // slow decay; odd harmonics give it the brassy edge.
+                AddTone(d, 0f, 370f, 0.65f, 0.34f,
+                    new[] { 1f, 0.55f, 0.3f, 0.15f }, 1.6f);
+                AddTone(d, 0f, 466.16f, 0.65f, 0.30f,
+                    new[] { 1f, 0.5f, 0.28f, 0.14f }, 1.6f);
+                AddNoise(d, 0f, 0.05f, 0.06f, 60f, 31337);
+            });
+            _clips["truck_clatter"] = Render(0.6f, d =>
+            {
+                // Cans rattling into the truck bed: staggered metallic
+                // ticks over a soft noise wash.
+                AddNoise(d, 0f, 0.5f, 0.10f, 5f, 2718);
+                float[] at = { 0f, 0.11f, 0.23f, 0.34f, 0.46f };
+                float[] freq = { 1870f, 2340f, 1560f, 2093f, 1760f };
+                for (int i = 0; i < at.Length; i++)
+                    AddTone(d, at[i], freq[i], 0.14f, 0.20f,
+                        new[] { 1f, 0.45f, 0.2f }, 30f);
+            });
+            _clips["pallet"] = Render(0.4f, d =>
+            {
+                // Wooden thunk: low body + short noise knock.
+                AddTone(d, 0f, 72f, 0.35f, 0.5f,
+                    new[] { 1f, 0.4f, 0.15f }, 11f);
+                AddTone(d, 0f, 144f, 0.2f, 0.22f, new[] { 1f, 0.3f }, 16f);
+                AddNoise(d, 0f, 0.06f, 0.22f, 45f, 999);
+            });
+            _clips["contract"] = Render(0.95f, d =>
+            {
+                // Company-contract jingle: dotted rising figure in E
+                // major, distinct from the special-order coin sound.
+                Pluck(d, 0f, 659.25f, 0.4f, 0.32f);       // E5
+                Pluck(d, 0.13f, 830.61f, 0.4f, 0.32f);    // G#5
+                Pluck(d, 0.26f, 987.77f, 0.45f, 0.34f);   // B5
+                Pluck(d, 0.42f, 1318.5f, 0.55f, 0.36f);   // E6
+                AddTone(d, 0.42f, 2637f, 0.35f, 0.08f,
+                    new[] { 1f }, 14f);
+            });
+            _clips["levelup"] = Render(1.25f, d =>
+            {
+                // Factory level-up fanfare: brass-ish rising arpeggio
+                // into a held major chord (own sound, not victory).
+                float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f };
+                for (int i = 0; i < notes.Length; i++)
+                    AddTone(d, i * 0.12f, notes[i], 0.55f, 0.30f,
+                        new[] { 1f, 0.6f, 0.3f, 0.12f }, 4.5f);
+                foreach (float f in notes)
+                    AddTone(d, 0.52f, f, 0.7f, 0.16f,
+                        new[] { 1f, 0.45f, 0.2f }, 3f);
+                AddTone(d, 0.52f, 261.63f, 0.7f, 0.18f,
+                    new[] { 1f, 0.4f }, 3f);
+            });
+            _clips["machine_upgrade"] = Render(0.55f, d =>
+            {
+                // Wrench clank + ratchet clicks + a confirming chime.
+                AddTone(d, 0f, 620f, 0.3f, 0.30f,
+                    new[] { 1f, 0.55f, 0.3f }, 18f);
+                AddTone(d, 0f, 930f, 0.24f, 0.22f,
+                    new[] { 1f, 0.4f }, 22f);
+                AddTone(d, 0.02f, 1470f, 0.18f, 0.16f,
+                    new[] { 1f, 0.3f }, 28f);
+                AddNoise(d, 0f, 0.04f, 0.20f, 70f, 5150);
+                AddNoise(d, 0.16f, 0.03f, 0.16f, 80f, 5151);
+                AddNoise(d, 0.24f, 0.03f, 0.16f, 80f, 5152);
+                AddTone(d, 0.32f, 1046.5f, 0.25f, 0.18f,
+                    new[] { 1f, 0.3f }, 10f);
+            });
+            _clips["zone_unlock"] = Render(1.5f, d =>
+            {
+                // Zone-opening fanfare: horn fifth, rising arpeggio,
+                // warm final chord — bigger than the plain unlock.
+                AddTone(d, 0f, 392f, 0.5f, 0.26f,
+                    new[] { 1f, 0.55f, 0.3f }, 3.5f);
+                AddTone(d, 0f, 587.33f, 0.5f, 0.22f,
+                    new[] { 1f, 0.5f, 0.25f }, 3.5f);
+                float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f };
+                for (int i = 0; i < notes.Length; i++)
+                    Pluck(d, 0.18f + i * 0.13f, notes[i], 0.6f, 0.30f);
+                foreach (float f in new[] { 523.25f, 659.25f, 783.99f })
+                    AddTone(d, 0.78f, f, 0.7f, 0.14f,
+                        new[] { 1f, 0.3f }, 3f);
             });
         }
 

@@ -51,6 +51,8 @@ namespace BillionCansFactory.Core
                 case 0:
                     QualitySettings.SetQualityLevel(0, true);
                     QualitySettings.shadows = ShadowQuality.Disable;
+                    QualitySettings.shadowDistance = 0f;
+                    QualitySettings.shadowCascades = 1;
                     QualitySettings.pixelLightCount = 0;
                     QualitySettings.antiAliasing = 0;
                     Application.targetFrameRate = 30;
@@ -58,6 +60,11 @@ namespace BillionCansFactory.Core
                 case 1:
                     QualitySettings.SetQualityLevel(2, true);
                     QualitySettings.shadows = ShadowQuality.HardOnly;
+                    // Batch G: shorter shadow range + one cascade —
+                    // the yard is ~50 m across, 45 m/2 cascades was
+                    // desktop-sized for a phone GPU.
+                    QualitySettings.shadowDistance = 30f;
+                    QualitySettings.shadowCascades = 1;
                     QualitySettings.pixelLightCount = 1;
                     QualitySettings.antiAliasing = 2;
                     Application.targetFrameRate = GameSettings.TargetFps == 30 ? 30 : 60;
@@ -65,6 +72,8 @@ namespace BillionCansFactory.Core
                 default:
                     QualitySettings.SetQualityLevel(4, true);
                     QualitySettings.shadows = ShadowQuality.All;
+                    QualitySettings.shadowDistance = 45f;
+                    QualitySettings.shadowCascades = 2;
                     QualitySettings.pixelLightCount = 2;
                     QualitySettings.antiAliasing = 4;
                     Application.targetFrameRate = GameSettings.TargetFps == 30 ? 30 : 60;

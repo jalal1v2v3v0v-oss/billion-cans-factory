@@ -270,7 +270,18 @@ namespace BillionCansFactory.World
             AudioManager.PlayClick();
         }
 
-        private void RefreshCardTimer() => RefreshCard();
+        private int _lastCardSecond = -1;
+
+        /// <summary>Batch G perf: the countdown only changes once a
+        /// second; refreshing every frame re-shaped Arabic text and
+        /// dirtied the canvas for nothing.</summary>
+        private void RefreshCardTimer()
+        {
+            int second = Mathf.CeilToInt(Mathf.Max(0f, _orderLeft));
+            if (second == _lastCardSecond) return;
+            _lastCardSecond = second;
+            RefreshCard();
+        }
 
         private void RefreshCard()
         {

@@ -24,6 +24,14 @@ namespace BillionCansFactory.UI
         /// <summary>Raised with true when the panel opens, false when it closes.</summary>
         public System.Action<bool> OnVisibilityChanged;
 
+        /// <summary>Batch G: set by GameplayBootstrap (gameplay only);
+        /// the Replay tutorial row hides itself when null (main menu).</summary>
+        public System.Action OnReplayTutorial;
+
+        private readonly List<GameObject> _replayParts =
+            new List<GameObject>();
+        private Text _replayText;
+
         private GameObject _root;
         private Font _font;
         private Text _sensitivityValue;
@@ -36,22 +44,25 @@ namespace BillionCansFactory.UI
         private readonly Dictionary<Text, string> _labelKeys = new Dictionary<Text, string>();
         private int _rowIndex;
 
-        /// <summary>Alternating row tint + hairline separator behind a row.</summary>
-        private void RowBackground(Transform panel, float y)
+        /// <summary>Alternating row tint + hairline separator behind a
+        /// row. Returns both parts so a row can hide as a unit
+        /// (Batch G replay row). Row height 46 fits 10 rows.</summary>
+        private GameObject[] RowBackground(Transform panel, float y)
         {
             var bg = UiStyle.Panel(panel, "RowBg" + _rowIndex,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, y),
-                new Vector2(0f, 56f), _rowIndex % 2 == 0
+                new Vector2(0f, 46f), _rowIndex % 2 == 0
                     ? new Color(1f, 1f, 1f, 0.07f)
                     : new Color(1f, 1f, 1f, 0.02f));
-            bg.offsetMin = new Vector2(12f, y - 28f);
-            bg.offsetMax = new Vector2(-12f, y + 28f);
+            bg.offsetMin = new Vector2(12f, y - 23f);
+            bg.offsetMax = new Vector2(-12f, y + 23f);
             var separator = UiStyle.Panel(panel, "RowSep" + _rowIndex,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
                 new Color(1f, 1f, 1f, 0.12f));
-            separator.offsetMin = new Vector2(24f, y - 29f);
-            separator.offsetMax = new Vector2(-24f, y - 27f);
+            separator.offsetMin = new Vector2(24f, y - 24f);
+            separator.offsetMax = new Vector2(-24f, y - 22f);
             _rowIndex++;
+            return new[] { bg.gameObject, separator.gameObject };
         }
 
         private void Awake()
@@ -88,6 +99,7 @@ namespace BillionCansFactory.UI
             "Music" => Strings.Music,
             "Quality" => Strings.Quality,
             "Frame rate" => Strings.FrameRate,
+            "Replay tutorial" => Strings.ReplayTutorial,
             _ => englishKey,
         };
 
@@ -116,6 +128,12 @@ namespace BillionCansFactory.UI
                 _volumeValue.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
             RefreshQualityButtons();
             RefreshFpsButtons();
+            bool showReplay = OnReplayTutorial != null;
+            foreach (var part in _replayParts)
+                if (part != null && part.activeSelf != showReplay)
+                    part.SetActive(showReplay);
+            if (_replayText != null)
+                _replayText.text = Strings.ReplayTutorial;
         }
 
         private void RefreshQualityButtons()
@@ -240,16 +258,16 @@ namespace BillionCansFactory.UI
                 () => GameSettings.SetLanguage(GameSettings.IsArabic ? 0 : 1));
             _languageText = langButton.GetComponentInChildren<Text>();
 
-            // Rows at 54px steps (Batch A added the frame-rate row):
-            // last row centre -536, buttons end at -564 of 600.
+            // Rows at 48px steps (Batch G added the replay row):
+            // 10 rows, last centre -532, ends at -555 of 600.
             _rowIndex = 0;
-            float y = -104f;
+            float y = -100f;
             _sensitivityValue = SliderRow(panel.transform, "Touch Sensitivity", y,
                 0.1f, 5f, GameSettings.TouchSensitivity, ApplySensitivity);
-            y -= 54f;
+            y -= 48f;
             _volumeValue = SliderRow(panel.transform, "Volume", y,
                 0f, 1f, GameSettings.MasterVolume, ApplyVolume);
-            y -= 54f;
+            y -= 48f;
             ToggleRow(panel.transform, "Invert camera Y", y, GameSettings.InvertY, value =>
             {
                 GameSettings.InvertY = value;
@@ -257,36 +275,38 @@ namespace BillionCansFactory.UI
                 if (camera != null) camera.SetInvertY(value);
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 54f;
+            y -= 48f;
             ToggleRow(panel.transform, "Haptics", y, GameSettings.HapticsEnabled, value =>
             {
                 GameSettings.HapticsEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 54f;
+            y -= 48f;
             ToggleRow(panel.transform, "Camera shake", y, GameSettings.CameraShakeEnabled, value =>
             {
                 GameSettings.CameraShakeEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 54f;
+            y -= 48f;
             ToggleRow(panel.transform, "Mute all sound", y, GameSettings.Muted, value =>
             {
                 GameSettings.Muted = value;
                 AudioManager.ApplyMute();
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 54f;
+            y -= 48f;
             ToggleRow(panel.transform, "Music", y, GameSettings.MusicEnabled, value =>
             {
                 GameSettings.MusicEnabled = value;
                 AudioManager.ApplyMute();
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 54f;
+            y -= 48f;
             QualityRow(panel.transform, y);
-            y -= 54f;
+            y -= 48f;
             FpsRow(panel.transform, y);
+            y -= 48f;
+            ReplayRow(panel.transform, y);
 
             _root.SetActive(false);
         }
@@ -380,7 +400,7 @@ namespace BillionCansFactory.UI
             toggleRect.anchorMin = new Vector2(1f, 1f);
             toggleRect.anchorMax = new Vector2(1f, 1f);
             toggleRect.anchoredPosition = new Vector2(-90f, y);
-            toggleRect.sizeDelta = new Vector2(56f, 56f);
+            toggleRect.sizeDelta = new Vector2(46f, 46f);
             var bgDisc = toggleGO.AddComponent<CircleGraphic>();
             bgDisc.color = new Color(1f, 1f, 1f, 0.22f);
 
@@ -389,7 +409,7 @@ namespace BillionCansFactory.UI
             var checkRect = checkGO.AddComponent<RectTransform>();
             checkRect.anchorMin = new Vector2(0.5f, 0.5f);
             checkRect.anchorMax = new Vector2(0.5f, 0.5f);
-            checkRect.sizeDelta = new Vector2(42f, 42f);
+            checkRect.sizeDelta = new Vector2(34f, 34f);
             var checkDisc = checkGO.AddComponent<CircleGraphic>();
             checkDisc.color = new Color(0.2f, 0.75f, 0.32f, 0.95f);
             checkDisc.raycastTarget = false;
@@ -401,6 +421,31 @@ namespace BillionCansFactory.UI
             toggle.graphic = checkDisc;
             toggle.isOn = initial;
             toggle.onValueChanged.AddListener(onChanged);
+        }
+
+        /// <summary>Batch G: replay the first-minute tutorial
+        /// (gameplay only — hidden in the main menu, where
+        /// OnReplayTutorial is never set).</summary>
+        private void ReplayRow(Transform panel, float y)
+        {
+            _replayParts.AddRange(RowBackground(panel, y));
+            var label = Label(panel.transform, "ReplayTutorial", 26,
+                TextAnchor.MiddleLeft, new Vector2(0f, 1f),
+                new Vector2(0f, 1f), new Vector2(30f, y));
+            label.text = Strings.ReplayTutorial;
+            _labelKeys[label] = "Replay tutorial";
+            _replayParts.Add(label.gameObject);
+            var button = ActionButton(panel.transform, "ReplayButton",
+                Strings.ReplayTutorial, new Vector2(1f, 1f),
+                new Vector2(240f, 44f), new Vector2(-150f, y),
+                new Color(0.2f, 0.45f, 0.3f, 0.95f),
+                () =>
+                {
+                    AudioManager.PlayClick();
+                    OnReplayTutorial?.Invoke();
+                });
+            _replayText = button.GetComponentInChildren<Text>();
+            _replayParts.Add(button);
         }
 
         private void QualityRow(Transform panel, float y)
@@ -415,7 +460,7 @@ namespace BillionCansFactory.UI
             {
                 int level = i;
                 var button = ActionButton(panel.transform, "Quality" + names[i], names[i],
-                    new Vector2(0.5f, 1f), new Vector2(150f, 56f),
+                    new Vector2(0.5f, 1f), new Vector2(150f, 44f),
                     new Vector2(-120f + i * 170f, y),
                     new Color(0.25f, 0.25f, 0.28f, 0.95f),
                     () => ApplyQuality(level));
@@ -438,7 +483,7 @@ namespace BillionCansFactory.UI
                 int fps = values[i];
                 var button = ActionButton(panel.transform, "Fps" + fps,
                     fps + " FPS", new Vector2(0.5f, 1f),
-                    new Vector2(150f, 50f),
+                    new Vector2(150f, 44f),
                     new Vector2(-90f + i * 170f, y),
                     new Color(0.25f, 0.25f, 0.28f, 0.95f),
                     () => ApplyFps(fps));

@@ -198,7 +198,7 @@ namespace BillionCansFactory.World
                 // target, on top of the per-can processed XP).
                 BatchFExtras.AddBonusXp(target / 2);
                 GameEvents.RaiseToast(Strings.ContractDone(reward));
-                AudioManager.PlayCoin();
+                AudioManager.PlayContractDone(); // Batch G jingle
                 Haptics.Play();
             }
             else RefreshCard();

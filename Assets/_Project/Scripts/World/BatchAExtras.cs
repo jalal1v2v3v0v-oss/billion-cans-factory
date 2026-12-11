@@ -1,6 +1,7 @@
 using BillionCansFactory.Audio;
 using BillionCansFactory.Core;
 using BillionCansFactory.UI;
+using BillionCansFactory.VFX;
 using UnityEngine;
 
 namespace BillionCansFactory.World
@@ -114,6 +115,8 @@ namespace BillionCansFactory.World
             glow.range = 6f;
             glow.intensity = 1.2f;
             glow.shadows = LightShadows.None;
+            PolishFx.Sparkle(_goldenCan.transform,
+                new Color(1f, 0.85f, 0.3f)); // Batch G
 
             _lifeTimer = Lifetime;
             GameEvents.RaiseToast(Strings.GoldenCanAppeared);

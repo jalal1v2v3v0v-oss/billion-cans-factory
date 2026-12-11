@@ -37,6 +37,7 @@ namespace BillionCansFactory.World
         private Camera _camera;
         private Transform _sunDisc;
         private float _phase = StartPhase;
+        private float _applyTimer; // Batch G perf throttle
 
         // Keyframes by sun height (-1 night .. 1 noon).
         private static readonly Color DaySky = new Color(0.62f, 0.78f, 0.92f);
@@ -81,6 +82,11 @@ namespace BillionCansFactory.World
         {
             if (Time.timeScale <= 0f) return; // paused: freeze the sky
             _phase = (_phase + Time.deltaTime / CycleSeconds) % 1f;
+            // Batch G: sky/sun/lamp updates at 10 Hz instead of
+            // every frame (RenderSettings writes + lamp loop).
+            _applyTimer -= Time.deltaTime;
+            if (_applyTimer > 0f) return;
+            _applyTimer = 0.1f;
             Apply();
         }
 

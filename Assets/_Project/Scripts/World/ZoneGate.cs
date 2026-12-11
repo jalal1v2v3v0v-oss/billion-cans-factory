@@ -80,7 +80,7 @@ namespace BillionCansFactory.World
                 GameEvents.RaiseZoneUnlocked(_requirement.ZoneId);
                 RefreshState();
                 GameEvents.RaiseToast(Strings.ZoneUnlocked(_requirement.ZoneId));
-                AudioManager.PlayUnlock();
+                AudioManager.PlayZoneUnlock(); // Batch G fanfare
                 Haptics.Play();
             }
         }

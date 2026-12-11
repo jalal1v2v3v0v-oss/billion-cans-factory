@@ -78,6 +78,8 @@ namespace BillionCansFactory.World
         private CanWorldSpawner _northPile;
         private MachineUpgradePanel _machinePanel;
         private CompanyContracts _contracts;
+        private MissionArrow _missionArrow;
+        private Tutorial _tutorial;
         private int _realMachineIndex;
         private Light _sun;
         private Camera _mainCamera;
@@ -132,8 +134,15 @@ namespace BillionCansFactory.World
             BuildTruckDock();
             BuildDayNightAndAmbience();
             BuildRound3Extras();
+            BuildTutorial();
             BuildAutoSave();
-            RestoreSaveIfRequested();
+            bool restored = RestoreSaveIfRequested();
+            // Batch G: first-minute tutorial only on a brand-new
+            // game that has never finished/skipped it. Continue with
+            // an existing save never sees it; prestige (which does
+            // not reload the scene) cannot retrigger it.
+            if (!restored && !Tutorial.DoneFlag)
+                _tutorial?.StartTutorial();
             GameEvents.RaiseGameStateChanged(GameState.Playing);
         }
 
@@ -1944,6 +1953,7 @@ namespace BillionCansFactory.World
             extrasGO.AddComponent<Round3Extras>();
             var arrowGO = new GameObject("MissionArrow");
             var arrow = arrowGO.AddComponent<MissionArrow>();
+            _missionArrow = arrow;
             var batchAGO = new GameObject("BatchAExtras");
             batchAGO.AddComponent<BatchAExtras>().Init(_playerTransform,
                 new[]
@@ -1969,6 +1979,24 @@ namespace BillionCansFactory.World
                 new Vector3(15f, 0f, 0.5f),
                 new Vector3(-9f, 0f, 7f),
                 NorthGatePos);
+        }
+
+        /// <summary>Batch G tutorial component + Settings replay
+        /// hook. Started from Start() only for a fresh game;
+        /// replayable any time from Settings.</summary>
+        private void BuildTutorial()
+        {
+            var tutorialGO = new GameObject("Tutorial");
+            _tutorial = tutorialGO.AddComponent<Tutorial>();
+            _tutorial.Init(_playerTransform, _missionArrow, _inventory,
+                pilePosition, kioskPosition,
+                new Vector3(-2f, 0f, -10f));
+            if (_settingsPanel != null)
+                _settingsPanel.OnReplayTutorial = () =>
+                {
+                    _settingsPanel.Close();
+                    _tutorial.StartTutorial();
+                };
         }
 
         private void BuildWorkers()
@@ -2256,14 +2284,16 @@ namespace BillionCansFactory.World
             return data.missionProgress ?? new Dictionary<string, long>();
         }
 
-        private void RestoreSaveIfRequested()
+        /// <summary>Returns true when an existing save was restored
+        /// (Continue), false for a brand-new game.</summary>
+        private bool RestoreSaveIfRequested()
         {
-            if (!MainMenuController.ContinueRequested) return;
+            if (!MainMenuController.ContinueRequested) return false;
             MainMenuController.ResetContinueRequest();
             if (_saveService == null || !_saveService.TryLoad(out SaveData data) || data == null)
             {
                 GameEvents.RaiseToast("Save file could not be loaded — starting fresh.");
-                return;
+                return false;
             }
 
             // Settings (Phase E): the save wins over PlayerPrefs, then apply.
@@ -2407,6 +2437,7 @@ namespace BillionCansFactory.World
             GameEvents.RaiseToast("Save loaded.");
             // After the save toast so the earnings message wins.
             GrantOfflineEarnings(data);
+            return true;
         }
 
         // ---------- Placeholder art helpers ----------

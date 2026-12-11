@@ -2,6 +2,7 @@ using BillionCansFactory.Audio;
 using BillionCansFactory.Core;
 using BillionCansFactory.Economy;
 using BillionCansFactory.UI;
+using BillionCansFactory.VFX;
 using UnityEngine;
 
 namespace BillionCansFactory.World
@@ -44,7 +45,12 @@ namespace BillionCansFactory.World
                 ServiceRegistry.Get<Wallet>()?.Add(reward);
             GameEvents.RaiseToast(
                 Strings.FactoryLevelUp(level, reward, perkKind));
-            AudioManager.PlayVictory();
+            AudioManager.PlayLevelUp(); // Batch G own fanfare
+            // Celebrate over the Billion Monument tower.
+            PolishFx.Burst(new Vector3(-5.5f, 7.4f, 3f),
+                new Color(0.72f, 0.5f, 1f), 26, 3f, 0.2f, 1.1f, 0.5f);
+            PolishFx.Burst(new Vector3(-5.5f, 6.6f, 3f),
+                new Color(1f, 0.82f, 0.3f), 18, 2.4f, 0.18f, 1f, 0.5f);
             Haptics.Play();
         }
     }

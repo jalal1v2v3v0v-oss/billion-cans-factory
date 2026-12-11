@@ -129,11 +129,18 @@ namespace BillionCansFactory.World
                 TryAward(id, Earned(id), reward);
         }
 
+        // Batch G: cached once — FindObjectsOfType every 2 s until
+        // the achievement is claimed was a needless scene scan.
+        private static MachineBase[] _machinesCache;
+
         private static bool AnyMachineMaxed()
         {
             if (PlayerPrefs.GetInt("ach_machine_max", 0) != 0) return true;
-            foreach (var machine in FindObjectsOfType<MachineBase>())
-                if (machine.IsUpgradeable && machine.IsMaxUpgrade)
+            if (_machinesCache == null)
+                _machinesCache = FindObjectsOfType<MachineBase>();
+            foreach (var machine in _machinesCache)
+                if (machine != null && machine.IsUpgradeable &&
+                    machine.IsMaxUpgrade)
                     return true;
             return false;
         }
@@ -162,6 +169,10 @@ namespace BillionCansFactory.World
         private Transform _player;
         private Transform _arrow;
         private Vector3 _pile, _kiosk, _sorter;
+
+        /// <summary>Batch G tutorial: when set, the arrow points here
+        /// instead of the mission target.</summary>
+        public Vector3? OverrideTarget;
         private Vector3 _southGate, _eastGate, _westGate, _northGate;
 
         public void Init(Transform player, Vector3 pile, Vector3 kiosk,
@@ -206,12 +217,12 @@ namespace BillionCansFactory.World
         {
             if (_player == null || _arrow == null) return;
             var mission = ServiceRegistry.Get<MissionService>()?.ActiveMission;
-            if (mission == null)
+            if (mission == null && OverrideTarget == null)
             {
                 _arrow.gameObject.SetActive(false);
                 return;
             }
-            Vector3 target = mission.targetKind switch
+            Vector3 target = OverrideTarget ?? (mission.targetKind switch
             {
                 MissionTargetKind.CollectCans => _pile,
                 MissionTargetKind.FeedSorter => _sorter,
@@ -221,7 +232,7 @@ namespace BillionCansFactory.World
                 MissionTargetKind.UnlockWestYard => _westGate,
                 MissionTargetKind.UnlockNorthYard => _northGate,
                 _ => _kiosk, // sell / earn / buy / hire: the kiosk/shop
-            };
+            });
             Vector3 to = target - _player.position;
             to.y = 0f;
             bool show = to.magnitude > 3.2f;

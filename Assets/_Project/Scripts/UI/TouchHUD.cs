@@ -68,6 +68,9 @@ namespace BillionCansFactory.UI
         private RectTransform _goalFill;
         private RectTransform _xpFill; // Batch F factory XP bar
         private int _lastFactoryLevel = -1;
+        private int _lastGoldenSecond = -1; // Batch G perf
+        private string _lastMachineLine;
+        private string _lastGoalLine;
         private bool _paused;
 
         // Contextual action buttons (batch 4, user design): USE appears
@@ -144,25 +147,45 @@ namespace BillionCansFactory.UI
                 if (_goldenText.gameObject.activeSelf != golden)
                     _goldenText.gameObject.SetActive(golden);
                 if (golden)
-                    _goldenText.text = Strings.GoldenTimer(
-                        Mathf.CeilToInt(GameStats.GoldenRemaining));
+                {
+                    // Batch G: only rebuild (and re-shape Arabic)
+                    // when the displayed second actually changes.
+                    int second = Mathf.CeilToInt(
+                        GameStats.GoldenRemaining);
+                    if (second != _lastGoldenSecond)
+                    {
+                        _lastGoldenSecond = second;
+                        _goldenText.text = Strings.GoldenTimer(second);
+                    }
+                }
+                else _lastGoldenSecond = -1;
             }
             _machinePollTimer += dt;
             if (_machinePollTimer < 0.25f) return;
             _machinePollTimer = 0f;
             if (_machineText != null)
             {
-                if (_interactor != null && _interactor.CurrentTarget is MachineBase machine)
-                    _machineText.text = machine.GetStatusLine();
-                else
-                    _machineText.text = string.Empty;
+                string line = _interactor != null &&
+                    _interactor.CurrentTarget is MachineBase machine
+                    ? machine.GetStatusLine() : string.Empty;
+                if (line != _lastMachineLine)
+                {
+                    _lastMachineLine = line;
+                    _machineText.text = line;
+                }
             }
             if (_goalText != null && _counter != null)
             {
                 long total = _counter.TotalGenerated;
                 float pct = total > 0 ? 100f * _counter.Processed / total : 0f;
-                _goalText.text = Strings.Goal(CanCounterService.FormatShort(_counter.Processed),
+                string goalLine = Strings.Goal(
+                    CanCounterService.FormatShort(_counter.Processed),
                     CanCounterService.FormatShort(total), pct);
+                if (goalLine != _lastGoalLine)
+                {
+                    _lastGoalLine = goalLine;
+                    _goalText.text = goalLine;
+                }
                 if (_goalFill != null)
                 {
                     float frac = total > 0
