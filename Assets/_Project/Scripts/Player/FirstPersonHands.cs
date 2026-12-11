@@ -232,7 +232,7 @@ namespace BillionCansFactory.Player
                 renderer.material = DefaultMaterial.Shared(color);
                 renderer.shadowCastingMode =
                     UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadow = false;
+                renderer.receiveShadows = false;
             }
         }
 
