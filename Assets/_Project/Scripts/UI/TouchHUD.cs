@@ -639,9 +639,11 @@ namespace BillionCansFactory.UI
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
             _useIconRoot.anchoredPosition = new Vector2(0f, 20f);
             _useIconRoot.sizeDelta = new Vector2(84f, 84f);
-            _useLabel = Label(_useButton.GO.transform, "UseLabel", 23,
+            // Long Arabic prompts overflowed the right screen edge at
+            // font 23 centred on the button (sim shots 04/07/10).
+            _useLabel = Label(_useButton.GO.transform, "UseLabel", 20,
                 TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -42f));
+                new Vector2(0.5f, 0.5f), new Vector2(-30f, -42f));
             _useLabel.fontStyle = FontStyle.Bold;
 
             _jumpButton = MakeContextButton(root, "JumpButton", br, 92f,

@@ -12,7 +12,9 @@ namespace BillionCansFactory.Core
         {
             if (!GameSettings.HapticsEnabled) return;
             if (!Application.isMobilePlatform) return;
+#if UNITY_ANDROID || UNITY_IOS
             Handheld.Vibrate();
+#endif
         }
     }
 }

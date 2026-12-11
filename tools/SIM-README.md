@@ -23,6 +23,15 @@ Prerequisite: a valid Unity licence. If it lapsed:
 (if that says "Sign in with unity auth login", the stored token has
 expired and the account owner must complete
 `unity auth login --insecure-storage` in a browser first).
+First run 2026-12-11: after re-login, activation still failed until
+the stale auth broker (started before the login) was killed and
+restarted (`unity auth broker ensure`); then activation succeeded.
+
+The driver sets `Application.runInBackground = true`: under Xvfb the
+player window never gains focus and Unity otherwise suspends after
+frame 1. It also uncaps frame rate / vsync (0 Hz virtual display)
+and queues interact presses at end-of-frame (the input reader clears
+queued presses in LateUpdate).
 
 ## How it works
 

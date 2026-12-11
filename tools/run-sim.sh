@@ -47,7 +47,7 @@ fi
 PROFILE="$(mktemp -d /tmp/bcf-sim-home.XXXXXX)"
 rm -f "$SHOTS"/*.png "$SHOTS/sim-results.txt"
 echo "[run-sim] running tour (Xvfb + software GL, fresh profile $PROFILE)..."
-HOME="$PROFILE" LIBGL_ALWAYS_SOFTWARE=1 \
+HOME="$PROFILE" LIBGL_ALWAYS_SOFTWARE=1 vblank_mode=0 \
   timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" \
   "$PLAYER" -bcf-sim -bcf-sim-out "$SHOTS" \
   -screen-width 1280 -screen-height 720 -screen-fullscreen 0 \

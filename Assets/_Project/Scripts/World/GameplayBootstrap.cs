@@ -721,9 +721,11 @@ namespace BillionCansFactory.World
             CreateBarrel(new Vector3(17.4f, 0.5f, -7.2f));
             CreateBox("CrateC", new Vector3(8.5f, 0.5f, -2f),
                 new Vector3(1f, 1f, 1f), new Color(0.6f, 0.45f, 0.25f));
-            CreateBox("FactoryCrate1", new Vector3(-3.6f, 0.45f, -7.6f),
+            // West of the sorter, NOT in front of it: at x=-3.6 the
+            // stack blocked the sorter feed raycast/view (sim tour).
+            CreateBox("FactoryCrate1", new Vector3(-5.9f, 0.45f, -7.6f),
                 new Vector3(0.9f, 0.9f, 0.9f), new Color(0.6f, 0.45f, 0.25f));
-            CreateBox("FactoryCrate2", new Vector3(-3.55f, 1.3f, -7.65f),
+            CreateBox("FactoryCrate2", new Vector3(-5.85f, 1.3f, -7.65f),
                 new Vector3(0.7f, 0.7f, 0.7f), new Color(0.55f, 0.4f, 0.22f));
             CreateBox("Pallet", new Vector3(15.8f, 0.09f, -7.4f),
                 new Vector3(1.6f, 0.18f, 1.4f), new Color(0.62f, 0.48f, 0.3f),

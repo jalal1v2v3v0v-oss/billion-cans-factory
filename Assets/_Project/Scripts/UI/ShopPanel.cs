@@ -339,10 +339,14 @@ namespace BillionCansFactory.UI
                 new Vector2(42f, -40f), 30f, UiStyle.CoinGoldLight);
             var title = Label(panel.transform, "Title", 36, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(78f, -40f));
+            // Pivot at the anchored edge: with the default centre pivot
+            // the overflow text hung left over the header coin (sim shot).
+            title.rectTransform.pivot = new Vector2(0f, 0.5f);
             title.fontStyle = FontStyle.Bold;
             _titleText = title;
             _balanceText = Label(panel.transform, "Balance", 28, TextAnchor.MiddleRight,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-110f, -40f));
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-95f, -40f));
+            _balanceText.rectTransform.pivot = new Vector2(1f, 0.5f);
             _balanceText.color = UiStyle.CoinGoldLight;
             var close = ActionButton(panel.transform, "CloseButton", "X", new Vector2(1f, 1f),
                 new Vector2(70f, 60f), new Vector2(-50f, -40f),

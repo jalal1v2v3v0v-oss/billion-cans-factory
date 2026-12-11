@@ -65,6 +65,16 @@ namespace BillionCansFactory.Sim
             go.AddComponent<SimDriver>();
         }
 
+        [RuntimeInitializeOnLoadMethod(
+            RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void UncapFrameRate()
+        {
+            // Runs after scene Awake (GameSettings.ApplyFps caps the
+            // rate there) and before the first frame is paced.
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+        }
+
         private void Awake()
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -73,12 +83,39 @@ namespace BillionCansFactory.Sim
                 ? args[i + 1]
                 : Path.Combine(Application.persistentDataPath, "bcf-sim");
             Directory.CreateDirectory(_outDir);
-            Screen.SetResolution(1280, 720, false);
+            // Under Xvfb the player window never gains focus; without
+            // this Unity suspends updates after the first frame.
+            Application.runInBackground = true;
+            // Xvfb reports a 0 Hz display; with vsync on, frames stall.
+            QualitySettings.vSyncCount = 0;
+            // Unlimited: a capped rate makes Unity pace frames against
+            // the 0 Hz virtual display and nanosleep effectively forever.
+            Application.targetFrameRate = -1;
+            // Force 60 Hz: Xvfb reports 0 Hz and Unity's frame pacing
+            // then sleeps effectively forever after the first frame.
+            Screen.SetResolution(1280, 720, FullScreenMode.Windowed,
+                new RefreshRate { numerator = 60, denominator = 1 });
             GameStats.OnSold += (count, coins, processed) => _soldCans += count;
             GameEvents.OnCansFed += count => _fedCans += count;
         }
 
         private void Start() => StartCoroutine(Tour());
+
+        private float _nextHeartbeat;
+        private void Update()
+        {
+            // GameSettings.ApplyFps re-caps the rate after our Awake.
+            if (Application.targetFrameRate != -1)
+                Application.targetFrameRate = -1;
+            if (QualitySettings.vSyncCount != 0)
+                QualitySettings.vSyncCount = 0;
+            if (Time.realtimeSinceStartup < _nextHeartbeat) return;
+            _nextHeartbeat = Time.realtimeSinceStartup + 10f;
+            Debug.Log($"[SIM] heartbeat frame={Time.frameCount} " +
+                $"timeScale={Time.timeScale} scene=" +
+                UnityEngine.SceneManagement.SceneManager
+                    .GetActiveScene().name);
+        }
 
         // ---------- reporting ----------
 
@@ -145,11 +182,11 @@ namespace BillionCansFactory.Sim
         {
             foreach (Vector3 wp in waypoints)
             {
-                float deadline = Time.time + 45f;
+                float deadline = Time.realtimeSinceStartup + 45f;
                 Vector3 lastPos = _player.transform.position;
-                float stuckSince = Time.time;
+                float stuckSince = Time.realtimeSinceStartup;
                 bool arrived = false;
-                while (Time.time < deadline)
+                while (Time.realtimeSinceStartup < deadline)
                 {
                     Vector3 pos = _player.transform.position;
                     Vector3 d = wp - pos;
@@ -161,9 +198,9 @@ namespace BillionCansFactory.Sim
                     if (Vector3.Distance(pos, lastPos) > 0.15f)
                     {
                         lastPos = pos;
-                        stuckSince = Time.time;
+                        stuckSince = Time.realtimeSinceStartup;
                     }
-                    else if (Time.time - stuckSince > 4f)
+                    else if (Time.realtimeSinceStartup - stuckSince > 4f)
                     {
                         // Blocked by scenery the steering cannot slide
                         // around: teleport this leg and say so.
@@ -183,7 +220,7 @@ namespace BillionCansFactory.Sim
                 _input.SetRunHeld(false);
                 Check("walk " + leg, arrived,
                     "pos " + _player.transform.position.ToString("F1"));
-                yield return new WaitForSeconds(0.3f);
+                yield return new WaitForSecondsRealtime(0.3f);
             }
         }
 
@@ -195,8 +232,12 @@ namespace BillionCansFactory.Sim
                 FaceToward(aimPoint);
                 yield return null;
                 yield return null; // let interactor raycast update
+                // Queue at end of frame: PlayerInputReader clears the
+                // queued press in LateUpdate, so setting it from a
+                // coroutine resumed after Update loses the press.
+                yield return new WaitForEndOfFrame();
                 _input.OnInteractButton();
-                yield return new WaitForSeconds(gapSeconds);
+                yield return new WaitForSecondsRealtime(gapSeconds);
             }
         }
 
@@ -204,8 +245,14 @@ namespace BillionCansFactory.Sim
         {
             yield return new WaitForEndOfFrame();
             string path = Path.Combine(_outDir, name + ".png");
-            ScreenCapture.CaptureScreenshot(path);
-            yield return new WaitForSeconds(0.8f);
+            // ScreenCapture module is not in the manifest; read pixels directly.
+            var tex = new Texture2D(Screen.width, Screen.height,
+                TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(path, EncodePng(tex));
+            Destroy(tex);
+            yield return new WaitForSecondsRealtime(0.8f);
             bool ok = File.Exists(path) && new FileInfo(path).Length > 5000;
             Check("screenshot " + name, ok,
                 ok ? new FileInfo(path).Length + " bytes" : "missing/small");
@@ -214,13 +261,13 @@ namespace BillionCansFactory.Sim
         private IEnumerator WaitFor<T>(string what, float timeout,
             Action<T> assign) where T : UnityEngine.Object
         {
-            float deadline = Time.time + timeout;
+            float deadline = Time.realtimeSinceStartup + timeout;
             T found = null;
-            while (Time.time < deadline)
+            while (Time.realtimeSinceStartup < deadline)
             {
                 found = FindObjectOfType<T>();
                 if (found != null) break;
-                yield return new WaitForSeconds(0.25f);
+                yield return new WaitForSecondsRealtime(0.25f);
             }
             Check("found " + what, found != null);
             assign?.Invoke(found);
@@ -231,7 +278,7 @@ namespace BillionCansFactory.Sim
         private IEnumerator Tour()
         {
             Log("tour start, out=" + _outDir);
-            yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSecondsRealtime(1.5f);
 
             MainMenuController menu = null;
             yield return WaitFor<MainMenuController>("main menu", 20f,
@@ -250,7 +297,7 @@ namespace BillionCansFactory.Sim
             _joystick = FindObjectOfType<TouchJoystick>();
             ServiceRegistry.TryGet(out _wallet);
             Check("wallet service", _wallet != null);
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSecondsRealtime(2f);
 
             // Freeze the sky in morning daylight for comparable shots.
             DayNightCycle cycle = FindObjectOfType<DayNightCycle>();
@@ -261,7 +308,7 @@ namespace BillionCansFactory.Sim
 
             Vector3 heapStand = new Vector3(-7.6f, 1f, -3f);
             Vector3 heapAim = new Vector3(-11f, 0.6f, -3f);
-            Vector3 kioskStand = new Vector3(6f, 1f, -1.6f);
+            Vector3 kioskStand = new Vector3(6f, 1f, -1.1f);
             Vector3 kioskAim = new Vector3(6f, 1.2f, -4f);
 
             // Collect at the main heap.
@@ -278,7 +325,7 @@ namespace BillionCansFactory.Sim
                 new Vector3(-2f, 1f, -1f), new Vector3(3f, 1f, -1.6f),
                 kioskStand);
             FaceToward(kioskAim);
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSecondsRealtime(0.4f);
             yield return Shot("03-kiosk");
             yield return PressInteract(kioskAim, 1, 0.6f);
             Check("sell cans", _wallet.Balance > coinsBefore || _soldCans > 0,
@@ -310,12 +357,12 @@ namespace BillionCansFactory.Sim
             yield return PressInteract(heapAim, 12);
             Check("collect again", _inventory.CarriedCount > 0,
                 "bag " + _inventory.CarriedCount);
-            Vector3 sorterStand = new Vector3(-3.5f, 1f, -7.6f);
-            Vector3 sorterAim = new Vector3(-3.5f, 1f, -10f);
+            Vector3 sorterStand = new Vector3(-3.5f, 1f, -7.0f);
+            Vector3 sorterAim = new Vector3(-3.5f, 1.2f, -10f);
             yield return WalkTo("heap->sorter",
                 new Vector3(-5f, 1f, -5f), sorterStand);
             FaceToward(sorterAim);
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSecondsRealtime(0.4f);
             yield return Shot("04-sorter-feed");
             long fedBefore = _fedCans;
             int bagBefore = _inventory.CarriedCount;
@@ -331,7 +378,7 @@ namespace BillionCansFactory.Sim
             if (shop != null)
             {
                 shop.Toggle();
-                yield return new WaitForSeconds(0.6f);
+                yield return new WaitForSecondsRealtime(0.6f);
                 yield return Shot("05-shop");
                 UpgradeService upgrades = null;
                 ServiceRegistry.TryGet(out upgrades);
@@ -342,7 +389,7 @@ namespace BillionCansFactory.Sim
                 if (buy != null && buy.interactable)
                 {
                     buy.onClick.Invoke();
-                    yield return new WaitForSeconds(0.5f);
+                    yield return new WaitForSecondsRealtime(0.5f);
                     int levelAfter =
                         upgrades?.GetLevelById("bag_capacity") ?? -1;
                     Check("buy upgrade", levelAfter > levelBefore,
@@ -351,12 +398,12 @@ namespace BillionCansFactory.Sim
                     yield return Shot("06-shop-bought");
                 }
                 shop.Close();
-                yield return new WaitForSeconds(0.4f);
+                yield return new WaitForSecondsRealtime(0.4f);
             }
 
             // Machine upgrade panel at the washer.
-            Vector3 washerStand = new Vector3(1.6f, 1f, -7.6f);
-            Vector3 washerAim = new Vector3(1.6f, 1f, -10f);
+            Vector3 washerStand = new Vector3(1.6f, 1f, -7.4f);
+            Vector3 washerAim = new Vector3(1.6f, 1.2f, -10f);
             yield return WalkTo("sorter->washer", washerStand);
             yield return PressInteract(washerAim, 1, 0.8f);
             MachineUpgradePanel machinePanel =
@@ -365,27 +412,27 @@ namespace BillionCansFactory.Sim
                 machinePanel != null && machinePanel.IsOpen);
             yield return Shot("07-machine-panel");
             if (machinePanel != null) machinePanel.Close();
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSecondsRealtime(0.4f);
 
             // Factory line view.
             yield return WalkTo("washer->line view",
-                new Vector3(8f, 1f, -5f));
-            FaceToward(new Vector3(22f, 1.2f, -10f));
-            yield return new WaitForSeconds(0.4f);
+                new Vector3(2f, 1f, -4f));
+            FaceToward(new Vector3(14f, 1.2f, -10f));
+            yield return new WaitForSecondsRealtime(0.4f);
             yield return Shot("08-factory-line");
 
             // Monument view.
             yield return WalkTo("line->monument",
-                new Vector3(0f, 1f, -2f), new Vector3(-1.5f, 1f, 3f));
+                new Vector3(0f, 1f, -2f), new Vector3(0.5f, 1f, 3f));
             FaceToward(new Vector3(-5.5f, 2.2f, 3f));
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSecondsRealtime(0.4f);
             yield return Shot("09-monument");
 
             // North Yard locked gate.
             yield return WalkTo("monument->north gate",
-                new Vector3(-7f, 1f, 0f), new Vector3(-7.8f, 1f, -5.5f));
+                new Vector3(-7f, 1f, 0f), new Vector3(-7.2f, 1f, -4.2f));
             FaceToward(new Vector3(-10f, 1.4f, -7f));
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSecondsRealtime(0.4f);
             yield return Shot("10-north-gate-locked");
 
             // Stats panel.
@@ -394,7 +441,7 @@ namespace BillionCansFactory.Sim
             if (stats != null)
             {
                 stats.Toggle();
-                yield return new WaitForSeconds(0.6f);
+                yield return new WaitForSecondsRealtime(0.6f);
                 yield return Shot("11-stats");
                 stats.Close();
             }
@@ -431,6 +478,103 @@ namespace BillionCansFactory.Sim
                 Debug.LogError("[SIM] could not write results: " + ex.Message);
             }
             Application.Quit(_failed == 0 ? 0 : 2);
+        }
+
+        // Minimal PNG encoder (ScreenCapture/ImageConversion modules are
+        // not in the package manifest, and adding them for the sim alone
+        // would change the Android package set).
+        private static byte[] EncodePng(Texture2D tex)
+        {
+            int w = tex.width, h = tex.height;
+            Color32[] px = tex.GetPixels32();
+            byte[] raw = new byte[h * (1 + w * 3)];
+            for (int y = 0; y < h; y++)
+            {
+                int row = y * (1 + w * 3);
+                raw[row] = 0; // filter: none
+                // Texture rows are bottom-up; PNG rows are top-down.
+                int src = (h - 1 - y) * w;
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 c = px[src + x];
+                    int o = row + 1 + x * 3;
+                    raw[o] = c.r; raw[o + 1] = c.g; raw[o + 2] = c.b;
+                }
+            }
+            byte[] idat;
+            using (var ms = new MemoryStream())
+            {
+                ms.WriteByte(0x78); ms.WriteByte(0x9C); // zlib header
+                using (var def = new System.IO.Compression.DeflateStream(
+                    ms, System.IO.Compression.CompressionLevel.Fastest, true))
+                    def.Write(raw, 0, raw.Length);
+                uint adler = Adler32(raw);
+                ms.WriteByte((byte)(adler >> 24));
+                ms.WriteByte((byte)(adler >> 16));
+                ms.WriteByte((byte)(adler >> 8));
+                ms.WriteByte((byte)adler);
+                idat = ms.ToArray();
+            }
+            using (var outMs = new MemoryStream())
+            {
+                outMs.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, 0, 8);
+                var ihdr = new byte[13];
+                WriteBE(ihdr, 0, w); WriteBE(ihdr, 4, h);
+                ihdr[8] = 8; ihdr[9] = 2; // 8-bit RGB
+                WriteChunk(outMs, "IHDR", ihdr);
+                WriteChunk(outMs, "IDAT", idat);
+                WriteChunk(outMs, "IEND", new byte[0]);
+                return outMs.ToArray();
+            }
+        }
+
+        private static void WriteBE(byte[] buf, int offset, int value)
+        {
+            buf[offset] = (byte)(value >> 24);
+            buf[offset + 1] = (byte)(value >> 16);
+            buf[offset + 2] = (byte)(value >> 8);
+            buf[offset + 3] = (byte)value;
+        }
+
+        private static void WriteChunk(Stream stream, string type, byte[] data)
+        {
+            var len = new byte[4];
+            WriteBE(len, 0, data.Length);
+            stream.Write(len, 0, 4);
+            byte[] typeBytes = Encoding.ASCII.GetBytes(type);
+            stream.Write(typeBytes, 0, 4);
+            stream.Write(data, 0, data.Length);
+            uint crc = Crc32(typeBytes, data);
+            var crcBytes = new byte[4];
+            WriteBE(crcBytes, 0, (int)crc);
+            stream.Write(crcBytes, 0, 4);
+        }
+
+        private static uint Adler32(byte[] data)
+        {
+            uint a = 1, b = 0;
+            foreach (byte by in data)
+            {
+                a = (a + by) % 65521;
+                b = (b + a) % 65521;
+            }
+            return (b << 16) | a;
+        }
+
+        private static uint Crc32(byte[] type, byte[] data)
+        {
+            uint crc = 0xFFFFFFFF;
+            foreach (byte by in type) crc = CrcStep(crc, by);
+            foreach (byte by in data) crc = CrcStep(crc, by);
+            return crc ^ 0xFFFFFFFF;
+        }
+
+        private static uint CrcStep(uint crc, byte by)
+        {
+            crc ^= by;
+            for (int i = 0; i < 8; i++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+            return crc;
         }
     }
 }
