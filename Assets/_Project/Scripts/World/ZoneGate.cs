@@ -24,6 +24,7 @@ namespace BillionCansFactory.World
         private UnlockService.ZoneRequirement _requirement;
         private GameObject _fence;
         private GameObject _pileGO;
+        private Collider _gateCollider;
 
         public string InteractionLabel => IsUnlocked
             ? $"{_requirement?.DisplayName ?? "Yard"} (open)"
@@ -38,6 +39,7 @@ namespace BillionCansFactory.World
             _requirement = requirement;
             _fence = fence;
             _pileGO = pileGO;
+            _gateCollider = GetComponent<Collider>();
             RefreshState();
         }
 
@@ -47,6 +49,9 @@ namespace BillionCansFactory.World
             bool open = IsUnlocked;
             if (_fence != null) _fence.SetActive(!open);
             if (_pileGO != null) _pileGO.SetActive(open);
+            // Open gate must not block the path into the yard (the
+            // East heap now sits beyond its gate).
+            if (_gateCollider != null) _gateCollider.enabled = !open;
         }
 
         public bool CanInteract(PlayerInventory inventory) => !IsUnlocked;

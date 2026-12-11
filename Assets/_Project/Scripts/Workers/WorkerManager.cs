@@ -66,7 +66,33 @@ namespace BillionCansFactory.Workers
         {
             _machines.Clear();
             if (machines != null) _machines.AddRange(machines);
+            foreach (var agent in _agents)
+                if (agent != null) agent.SetObstacles(BuildObstacles());
             RefreshRoles();
+        }
+
+        /// <summary>Keep-out circles: every heap (radius + body
+        /// margin) and every machine footprint. Operator stations
+        /// (1.55 m in front) and the sorter stand (1.9 m) sit outside
+        /// the 1.3 m machine circle, so work spots never fight it.</summary>
+        private WorkerAgent.Obstacle[] BuildObstacles()
+        {
+            var list = new List<WorkerAgent.Obstacle>();
+            foreach (var pile in new[] { _pile, _southPile, _eastPile, _westPile })
+                if (pile != null)
+                    list.Add(new WorkerAgent.Obstacle
+                    {
+                        Center = pile.transform.position,
+                        Radius = pile.PileRadius + 0.55f,
+                    });
+            foreach (var machine in _machines)
+                if (machine != null)
+                    list.Add(new WorkerAgent.Obstacle
+                    {
+                        Center = machine.transform.position,
+                        Radius = 1.3f,
+                    });
+            return list.ToArray();
         }
 
         /// <summary>Round 2: the crew serves every yard pile; locked
@@ -199,35 +225,47 @@ namespace BillionCansFactory.Workers
             Vector3 sorterPos = _sorter.transform.position;
             Vector3 sorterStand = sorterPos + new Vector3(lane, 0f, 1.9f);
 
-            // One route per pile; stands sit clear of each mound and
-            // mids keep the walk on open ground. Lane offsets stop
-            // the crew walking through each other.
+            // One route per pile. Stands sit at the heap EDGE
+            // (pile radius + 0.75 m, lane spread along the edge) so
+            // carriers load facing the cans from outside — never
+            // inside the heap. Mids keep walks on open ground and
+            // through the yard gates. Obstacle push-out in the agent
+            // is the backstop for any path that still clips a heap.
+            float laneEdge = lane * 0.45f;
+            Vector3 EdgeStand(CanWorldSpawner pile, Vector3 dir)
+            {
+                if (pile == null) return Vector3.zero;
+                Vector3 tangent = new Vector3(-dir.z, 0f, dir.x);
+                return pile.transform.position +
+                    dir * (pile.PileRadius + 0.75f) + tangent * laneEdge;
+            }
             var routes = new[]
             {
                 new WorkerAgent.Route
                 {
                     Pile = _pile, ZoneId = "",
-                    Stand = _pile.transform.position +
-                        new Vector3(4.7f, 0f, 1.5f + lane),
-                    Mid = new Vector3(-1.5f + lane * 0.6f, 0f, -6.4f),
+                    Stand = EdgeStand(_pile, Vector3.right),
+                    Mid = new Vector3(-5.5f + lane * 0.6f, 0f, -6.8f),
                 },
                 new WorkerAgent.Route
                 {
                     Pile = _southPile, ZoneId = "south_yard",
-                    Stand = new Vector3(5.6f, 0f, 7.2f + lane),
-                    Mid = new Vector3(2.5f + lane * 0.6f, 0f, 0.5f),
+                    Stand = EdgeStand(_southPile, Vector3.left),
+                    Mid = new Vector3(10f + lane * 0.6f, 0f, 1f),
                 },
                 new WorkerAgent.Route
                 {
                     Pile = _eastPile, ZoneId = "east_yard",
-                    Stand = new Vector3(7.4f, 0f, 0.5f + lane),
-                    Mid = new Vector3(3f + lane * 0.6f, 0f, -3.2f),
+                    Stand = EdgeStand(_eastPile,
+                        new Vector3(-0.707f, 0f, -0.707f)),
+                    Mid = new Vector3(8f + lane * 0.6f, 0f, -5.5f),
                 },
                 new WorkerAgent.Route
                 {
                     Pile = _westPile, ZoneId = "west_yard",
-                    Stand = new Vector3(-8.8f, 0f, 6.2f + lane),
-                    Mid = new Vector3(-4f + lane * 0.6f, 0f, -0.5f),
+                    Stand = EdgeStand(_westPile,
+                        new Vector3(0.8f, 0f, -0.6f)),
+                    Mid = new Vector3(-6.5f + lane * 0.6f, 0f, 1.5f),
                 },
             };
 
@@ -238,6 +276,7 @@ namespace BillionCansFactory.Workers
                 Shirts[index], Caps[index], index);
             agent.SetSpeedMultiplier(_speedMultiplier);
             agent.SetCarryCapacity(_carryCapacity);
+            agent.SetObstacles(BuildObstacles());
             _agents[index] = agent;
             RefreshRoles();
         }

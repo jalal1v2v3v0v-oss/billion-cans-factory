@@ -35,6 +35,10 @@ namespace BillionCansFactory.Cans
 
         public string InteractionLabel => "Pick up can";
 
+        /// <summary>Heap footprint radius (worker stands/push-out and
+        /// dressing all key off this so nobody stands in the pile).</summary>
+        public float PileRadius => pileRadius;
+
         private CanCounterService _counter;
         private CanPool _pool;
         private Transform _mound;
@@ -162,8 +166,13 @@ namespace BillionCansFactory.Cans
             var mound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             mound.name = "PileMound";
             mound.transform.SetParent(transform, false);
-            mound.transform.localPosition = new Vector3(0f, moundHeight * 0.35f, 0f);
-            mound.transform.localScale = new Vector3(pileRadius * 2f, moundHeight, pileRadius * 2f);
+            // Low wide heap: sphere centre at ground level, so the
+            // visible footprint is the full pileRadius and the top is
+            // moundHeight — cans layered on the slope (DressPile) and
+            // workers at radius + margin are clearly outside it.
+            mound.transform.localPosition = Vector3.zero;
+            mound.transform.localScale = new Vector3(
+                pileRadius * 2f, moundHeight * 2f, pileRadius * 2f);
             _mound = mound.transform;
             _moundBaseScale = _mound.localScale;
 
@@ -177,7 +186,7 @@ namespace BillionCansFactory.Cans
                 // Dark crushed-can brown-grey under the big coloured
                 // dressing cans (GameplayBootstrap.DressPile).
                 renderer.material = DefaultMaterial.Tinted(
-                    new Color(0.3f, 0.26f, 0.22f));
+                    new Color(0.34f, 0.31f, 0.27f));
             }
             // The sphere's own collider would block the raycast target;
             // the root collider (set up by GameplayBootstrap) is the
@@ -201,9 +210,9 @@ namespace BillionCansFactory.Cans
         private Vector3 RandomPointOnMound()
         {
             float angle = Random.Range(0f, Mathf.PI * 2f);
-            float r = pileRadius * Mathf.Sqrt(Random.Range(0.15f, 1f));
+            float r = pileRadius * Mathf.Sqrt(Random.Range(0.1f, 0.95f));
             float dome = Mathf.Sqrt(Mathf.Max(0f, 1f - (r / pileRadius) * (r / pileRadius)));
-            float y = moundHeight * 0.35f + moundHeight * 0.5f * dome;
+            float y = moundHeight * dome + 0.05f;
             return transform.TransformPoint(new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r));
         }
 

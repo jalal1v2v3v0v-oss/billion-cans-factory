@@ -54,6 +54,17 @@ namespace BillionCansFactory.Workers
         private GameObject _vest;
         private GameObject _hardHat;
 
+        /// <summary>Keep-out circle (pile heap / machine footprint).
+        /// Workers are pushed back outside every frame, so paths
+        /// crossing a heap slide around its edge and a worker can
+        /// never end up standing buried inside the cans.</summary>
+        public struct Obstacle
+        {
+            public Vector3 Center;
+            public float Radius;
+        }
+        private Obstacle[] _obstacles;
+
         private Route[] _routes;
         private int _routeIndex;
         private CanWorldSpawner _pile;
@@ -128,6 +139,9 @@ namespace BillionCansFactory.Workers
             _pileStand = _routes[0].Stand;
             _midPoint = _routes[0].Mid;
         }
+
+        public void SetObstacles(Obstacle[] obstacles) =>
+            _obstacles = obstacles;
 
         /// <summary>Worker Bags upgrade: cans per trip.</summary>
         public void SetCarryCapacity(int capacity) =>
@@ -266,6 +280,8 @@ namespace BillionCansFactory.Workers
                     break;
             }
 
+            ResolveObstacles();
+
             // Deferred role switch lands once hands are empty.
             if (_hasPendingRole && _carriedCount == 0 &&
                 _state == State.ToPile)
@@ -319,6 +335,31 @@ namespace BillionCansFactory.Workers
                 _fedThisTrip = 0;
             }
             return _carriedCount == 0;
+        }
+
+        /// <summary>Push the worker outside every keep-out circle
+        /// (heaps, machine footprints). Runs every frame in every
+        /// state, so it also frees a worker restored inside a moved
+        /// pile. Targets (pile-edge stands, operator stations) are
+        /// already outside, so this only corrects path crossings.</summary>
+        private void ResolveObstacles()
+        {
+            if (_obstacles == null) return;
+            Vector3 pos = transform.position;
+            for (int i = 0; i < _obstacles.Length; i++)
+            {
+                Vector3 away = pos - _obstacles[i].Center;
+                away.y = 0f;
+                float radius = _obstacles[i].Radius;
+                float distSq = away.sqrMagnitude;
+                if (distSq >= radius * radius) continue;
+                float dist = Mathf.Sqrt(distSq);
+                Vector3 dir = dist > 0.001f
+                    ? away / dist : Vector3.right;
+                pos = _obstacles[i].Center + dir * radius;
+                pos.y = transform.position.y;
+            }
+            transform.position = pos;
         }
 
         /// <summary>Walk toward a point; returns true while still moving.</summary>

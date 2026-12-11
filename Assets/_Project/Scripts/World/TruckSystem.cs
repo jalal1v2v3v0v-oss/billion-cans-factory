@@ -54,6 +54,8 @@ namespace BillionCansFactory.World
 
         private Transform _truck;
         private readonly List<Transform> _wheels = new List<Transform>();
+        private readonly List<GameObject> _palletTopLayers =
+            new List<GameObject>();
         private readonly List<GameObject> _palletVisuals =
             new List<GameObject>();
         private TextMesh _palletSign;
@@ -328,15 +330,16 @@ namespace BillionCansFactory.World
                 Part(slot.transform, PrimitiveType.Cube,
                     new Vector3(0f, 0.09f, 0f),
                     new Vector3(1.15f, 0.18f, 1.15f), wood);
-                // Stacked can cubes, two layers.
-                Part(slot.transform, PrimitiveType.Cube,
-                    new Vector3(0f, 0.5f, 0f),
-                    new Vector3(1.0f, 0.64f, 1.0f),
+                // Neat aligned rows of the same small realistic cans
+                // as the heaps (fix batch): 4x4 bottom layer, 3x3 top
+                // layer, upright with silver lids.
+                PalletCanLayer(slot.transform, 4, 0.18f,
                     stackColors[i % stackColors.Length]);
-                Part(slot.transform, PrimitiveType.Cube,
-                    new Vector3(0f, 1.08f, 0f),
-                    new Vector3(0.9f, 0.52f, 0.9f),
+                var topLayer = new GameObject("PalletTopLayer");
+                topLayer.transform.SetParent(slot.transform, false);
+                PalletCanLayer(topLayer.transform, 3, 0.52f,
                     stackColors[(i + 3) % stackColors.Length]);
+                _palletTopLayers.Add(topLayer);
                 slot.SetActive(false);
                 _palletVisuals.Add(slot);
             }
@@ -356,6 +359,28 @@ namespace BillionCansFactory.World
                 Color.white);
 
             BuildTruck(root.transform);
+        }
+
+        /// <summary>One neat layer of upright small cans on a pallet
+        /// (grid x grid, 0.34 m tall, silver lid discs).</summary>
+        private static void PalletCanLayer(Transform parent, int grid,
+            float baseY, Color color)
+        {
+            float spacing = 0.24f;
+            float offset = (grid - 1) * spacing * 0.5f;
+            for (int gx = 0; gx < grid; gx++)
+            for (int gz = 0; gz < grid; gz++)
+            {
+                float x = gx * spacing - offset;
+                float z = gz * spacing - offset;
+                Part(parent, PrimitiveType.Cylinder,
+                    new Vector3(x, baseY + 0.17f, z),
+                    new Vector3(0.16f, 0.17f, 0.16f), color);
+                Part(parent, PrimitiveType.Cylinder,
+                    new Vector3(x, baseY + 0.345f, z),
+                    new Vector3(0.13f, 0.012f, 0.13f),
+                    new Color(0.82f, 0.84f, 0.88f));
+            }
         }
 
         private void BuildTruck(Transform parent)
@@ -434,10 +459,11 @@ namespace BillionCansFactory.World
                 var slot = _palletVisuals[i];
                 if (slot.activeSelf != (full || partial))
                     slot.SetActive(full || partial);
-                // Partial pallet grows with the remainder.
-                float scaleY = full ? 1f
-                    : 0.35f + 0.65f * remainder / (float)CansPerPallet;
-                slot.transform.localScale = new Vector3(1f, scaleY, 1f);
+                // Partial pallet: bottom layer first, top layer
+                // appears past half full (no squashed cans).
+                if (i < _palletTopLayers.Count)
+                    _palletTopLayers[i].SetActive(
+                        full || remainder > CansPerPallet / 2);
             }
             if (_palletSign != null)
                 _palletSign.text = $"PALLETS: {pallets}";

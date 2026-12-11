@@ -39,7 +39,14 @@ namespace BillionCansFactory.World
     public class GameplayBootstrap : MonoBehaviour
     {
         [Header("Layout (guide defaults)")]
-        [SerializeField] private Vector3 pilePosition = new Vector3(-6f, 0f, -6f);
+        // Pile layout (fix batch): heaps sit off to the sides/corners
+        // so they no longer block spawn view, factory front or paths.
+        // Main: west open ground. South: SE corner of its yard.
+        // East: beyond the east gate. West: NW corner of its yard.
+        [SerializeField] private Vector3 pilePosition = new Vector3(-11f, 0f, -3f);
+        private static readonly Vector3 SouthPilePos = new Vector3(12f, 0f, 10.3f);
+        private static readonly Vector3 EastPilePos = new Vector3(17.5f, 0f, 3f);
+        private static readonly Vector3 WestPilePos = new Vector3(-12.5f, 0f, 10f);
         [SerializeField] private Vector3 kioskPosition = new Vector3(6f, 0f, -4f);
         [SerializeField] private Vector3 playerStart = new Vector3(0f, 1f, 6f);
 
@@ -252,11 +259,16 @@ namespace BillionCansFactory.World
         {
             var pileGO = new GameObject("CanPile");
             pileGO.transform.position = pilePosition;
+            pileGO.SetActive(false); // configure before Awake builds it
             var collider = pileGO.AddComponent<SphereCollider>();
-            collider.center = new Vector3(0f, 1.2f, 0f);
-            collider.radius = 4.5f;
-            DressPile(pileGO, 64, 20261211);
-            return pileGO.AddComponent<CanWorldSpawner>();
+            collider.center = new Vector3(0f, 0.7f, 0f);
+            collider.radius = 3.05f;
+            var spawner = pileGO.AddComponent<CanWorldSpawner>();
+            spawner.ConfigurePile(2.6f, 1.15f, 16);
+            DressPile(pileGO, 120, 20261211, 2.6f, 1.15f,
+                new[] { 0.40f, 0.24f, 0.12f, 0.04f, 0.12f, 0.08f });
+            pileGO.SetActive(true);
+            return spawner;
         }
 
         private void BuildKiosk()
@@ -535,8 +547,8 @@ namespace BillionCansFactory.World
                 new Vector3(3f, 0.04f, 14f), asphalt, removeCollider: true);
             ApplyTexture(roadMain, "asphalt",
                 new Color(0.2f, 0.2f, 0.23f), new Color(0.3f, 0.3f, 0.34f), 2202, 4f);
-            CreateBox("RoadPile", new Vector3(-3f, 0.02f, -6f),
-                new Vector3(6f, 0.04f, 2.5f), asphalt, removeCollider: true);
+            CreateBox("RoadPile", new Vector3(-5.5f, 0.02f, -3f),
+                new Vector3(11f, 0.04f, 2.5f), asphalt, removeCollider: true);
             CreateBox("RoadKiosk", new Vector3(3f, 0.02f, -4f),
                 new Vector3(6f, 0.04f, 2.5f), asphalt, removeCollider: true);
             // Edge lines on the main road + centre dashes.
@@ -629,8 +641,8 @@ namespace BillionCansFactory.World
             // Round trees + pines, varied sizes/greens.
             CreateTree(new Vector3(-12f, 0f, 2f), 1.1f, 0);
             CreateTree(new Vector3(-4f, 0f, 10.5f), 0.95f, 1); // moved: East Yard pile sits at (11, 0.5)
-            CreateTree(new Vector3(-14f, 0f, -2f), 1.25f, 2);
-            CreateTree(new Vector3(14f, 0f, 10f), 1.05f, 1);
+            CreateTree(new Vector3(-14.5f, 0f, 0.5f), 1.25f, 2); // clear of main heap
+            CreateTree(new Vector3(5.5f, 0f, 10.5f), 1.05f, 1); // clear of South heap
             CreateTree(new Vector3(-10f, 0f, 12f), 0.9f, 0);
             CreateTree(new Vector3(-16.5f, 0f, 11f), 1.15f, 2); // clear of West Yard pile
             CreateTree(new Vector3(3f, 0f, 11.5f), 1f, 0);
@@ -645,7 +657,7 @@ namespace BillionCansFactory.World
             CreateLamp(new Vector3(2.2f, 0f, 2f));
             CreateLamp(new Vector3(-2.2f, 0f, -6f));
             CreateLamp(new Vector3(4.2f, 0f, -1.5f));
-            CreateLamp(new Vector3(-3.4f, 0f, -3.2f));
+            CreateLamp(new Vector3(-7f, 0f, -1.2f)); // edge of pile road
 
             // Barrels + crate stacks near the factory ends.
             CreateBarrel(new Vector3(18f, 0.5f, -8f));
@@ -744,12 +756,13 @@ namespace BillionCansFactory.World
             {
                 if (z < -7.6f) return false;                       // factory
                 if (Mathf.Abs(x) < 2.3f && z < 7.5f) return false; // main road
-                if (z > -7.6f && z < -4.4f && x < 0.5f) return false; // pile road
+                if (z > -4.6f && z < -1.4f && x < 0.5f) return false; // pile road
                 if (z > -5.6f && z < -2.4f && x > 0.5f) return false; // kiosk road
-                if ((x + 6f) * (x + 6f) + (z + 6f) * (z + 6f) < 30f) return false; // pile
-                if ((x - 10f) * (x - 10f) + (z - 8f) * (z - 8f) < 30f) return false; // south pile
+                if ((x + 11f) * (x + 11f) + (z + 3f) * (z + 3f) < 13f) return false; // main heap
+                if ((x - 12f) * (x - 12f) + (z - 10.3f) * (z - 10.3f) < 12f) return false; // south heap
                 if ((x - 6f) * (x - 6f) + (z + 4f) * (z + 4f) < 7f) return false; // kiosk
-                if ((x - 11f) * (x - 11f) + (z - 0.5f) * (z - 0.5f) < 20f) return false; // east pile
+                if ((x + 12.5f) * (x + 12.5f) + (z - 10f) * (z - 10f) < 12f) return false; // west heap
+                if ((x + 5.5f) * (x + 5.5f) + (z - 3f) * (z - 3f) < 5f) return false; // monument
                 return true;
             }
 
@@ -1527,14 +1540,17 @@ namespace BillionCansFactory.World
             // The pile stays inactive until the zone is unlocked; the
             // fence is only a visual cue — the inactive pile is the lock.
             var pileGO = new GameObject("SouthCanPile");
-            pileGO.transform.position = new Vector3(10f, 0f, 8f);
+            pileGO.transform.position = SouthPilePos;
+            pileGO.SetActive(false); // configure before Awake builds it
             var pileCollider = pileGO.AddComponent<SphereCollider>();
-            pileCollider.center = new Vector3(0f, 1.2f, 0f);
-            pileCollider.radius = 4.5f;
+            pileCollider.center = new Vector3(0f, 0.7f, 0f);
+            pileCollider.radius = 2.85f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _southPile = spawner;
+            spawner.ConfigurePile(2.4f, 1.05f, 14);
             spawner.SetWeights(new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
-            DressPile(pileGO, 44, 777001);
+            DressPile(pileGO, 100, 777001, 2.4f, 1.05f,
+                new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
 
             var fenceGO = new GameObject("SouthYardFence");
             CreateBox("FenceLeft", new Vector3(7.5f, 0.75f, 4f), new Vector3(3f, 1.5f, 0.4f),
@@ -1584,19 +1600,20 @@ namespace BillionCansFactory.World
             // South Yard, the inactive pile is the real lock; the gate
             // fence in the perimeter gap is the visual cue.
             var pileGO = new GameObject("EastCanPile");
-            pileGO.transform.position = new Vector3(11f, 0f, 0.5f);
+            pileGO.transform.position = EastPilePos;
             pileGO.SetActive(false); // configure before Awake builds it
             var pileCollider = pileGO.AddComponent<SphereCollider>();
-            pileCollider.center = new Vector3(0f, 1f, 0f);
-            pileCollider.radius = 3.4f;
+            pileCollider.center = new Vector3(0f, 0.7f, 0f);
+            pileCollider.radius = 2.65f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _eastPile = spawner;
-            spawner.ConfigurePile(3f, 1.9f, 20);
+            spawner.ConfigurePile(2.2f, 0.95f, 12);
             spawner.SetWeights(new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
-            DressPile(pileGO, 40, 555013, 3f, 1.9f);
+            DressPile(pileGO, 90, 555013, 2.2f, 0.95f,
+                new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
             // Golden marker ring so the rich pile reads at a glance.
             CreatePrim("EastPileRing", PrimitiveType.Cylinder,
-                new Vector3(0f, 0.03f, 0f), new Vector3(6.6f, 0.03f, 6.6f),
+                new Vector3(0f, 0.03f, 0f), new Vector3(5f, 0.03f, 5f),
                 new Color(0.85f, 0.68f, 0.2f), parent: pileGO.transform,
                 castShadow: false);
 
@@ -1656,18 +1673,19 @@ namespace BillionCansFactory.World
             // progression. Same pattern as the other yards: inactive
             // pile is the lock, fence + gate are the cue.
             var pileGO = new GameObject("WestCanPile");
-            pileGO.transform.position = new Vector3(-13f, 0f, 7f);
+            pileGO.transform.position = WestPilePos;
             pileGO.SetActive(false); // configure before Awake builds it
             var pileCollider = pileGO.AddComponent<SphereCollider>();
-            pileCollider.center = new Vector3(0f, 1f, 0f);
-            pileCollider.radius = 3.6f;
+            pileCollider.center = new Vector3(0f, 0.7f, 0f);
+            pileCollider.radius = 2.75f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _westPile = spawner;
-            spawner.ConfigurePile(3.2f, 2f, 20);
+            spawner.ConfigurePile(2.3f, 1f, 12);
             spawner.SetWeights(new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
-            DressPile(pileGO, 44, 999331, 3.2f, 2f);
+            DressPile(pileGO, 95, 999331, 2.3f, 1f,
+                new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
             CreatePrim("WestPileRing", PrimitiveType.Cylinder,
-                new Vector3(0f, 0.03f, 0f), new Vector3(7f, 0.03f, 7f),
+                new Vector3(0f, 0.03f, 0f), new Vector3(5.2f, 0.03f, 5.2f),
                 new Color(0.75f, 0.78f, 0.85f), parent: pileGO.transform,
                 castShadow: false);
 
@@ -1778,8 +1796,12 @@ namespace BillionCansFactory.World
             batchAGO.AddComponent<BatchAExtras>().Init(_playerTransform,
                 new[]
                 {
-                    pilePosition, new Vector3(10f, 0f, 8f),
-                    new Vector3(11f, 0f, 0.5f), new Vector3(-13f, 0f, 7f),
+                    // Heap-edge spots (golden can stays reachable
+                    // without walking into the pile).
+                    pilePosition + new Vector3(2.9f, 0f, 0f),
+                    SouthPilePos + new Vector3(-2.7f, 0f, 0f),
+                    EastPilePos + new Vector3(-2f, 0f, -2f),
+                    WestPilePos + new Vector3(2.2f, 0f, -1.65f),
                 },
                 new[] { "", "south_yard", "east_yard", "west_yard" });
             // Batch B: Billion Monument, special orders, daily quests.
@@ -2255,80 +2277,103 @@ namespace BillionCansFactory.World
             renderer.material = DefaultMaterial.Shared(color);
         }
 
-        // Metallic can palette for pile dressing.
-        private static readonly Color[] CanColors =
+        // Heap-can colours by material (definitions order: aluminum,
+        // plastic, glass, mixed, coloured, damaged), three brightness
+        // variants each so the heap does not look stamped out. All
+        // shared/cached via DefaultMaterial.Metallic.
+        private static readonly Color[][] HeapCanColors =
         {
-            new Color(0.78f, 0.8f, 0.84f),  // aluminium
-            new Color(0.75f, 0.25f, 0.2f),  // red print
-            new Color(0.2f, 0.45f, 0.8f),   // blue print
-            new Color(0.25f, 0.65f, 0.35f), // green print
-            new Color(0.9f, 0.65f, 0.15f),  // gold print
-            new Color(0.55f, 0.75f, 0.9f),  // plastic bottle blue
-            new Color(0.9f, 0.25f, 0.75f),  // Batch C coloured cans
-            new Color(0.35f, 0.3f, 0.25f),  // Batch C damaged cans
+            new[] { new Color(0.78f, 0.8f, 0.84f), new Color(0.68f, 0.7f, 0.74f),
+                    new Color(0.86f, 0.87f, 0.9f) },                    // aluminum
+            new[] { new Color(0.55f, 0.75f, 0.9f), new Color(0.45f, 0.65f, 0.82f),
+                    new Color(0.65f, 0.82f, 0.94f) },                   // plastic
+            new[] { new Color(0.45f, 0.75f, 0.45f), new Color(0.36f, 0.64f, 0.38f),
+                    new Color(0.54f, 0.83f, 0.52f) },                   // glass
+            new[] { new Color(0.6f, 0.5f, 0.35f), new Color(0.52f, 0.43f, 0.3f),
+                    new Color(0.68f, 0.57f, 0.41f) },                   // mixed
+            new[] { new Color(0.9f, 0.25f, 0.75f), new Color(0.8f, 0.2f, 0.66f),
+                    new Color(0.95f, 0.38f, 0.8f) },                    // coloured
+            new[] { new Color(0.35f, 0.3f, 0.25f), new Color(0.28f, 0.24f, 0.2f),
+                    new Color(0.43f, 0.37f, 0.3f) },                    // damaged
         };
+        private static readonly Color HeapLidColor =
+            new Color(0.82f, 0.84f, 0.88f);
 
         /// <summary>
-        /// Cover a can pile mound with small tilted can cylinders so
-        /// it reads as a pile of cans, not a grey dome. Deterministic
-        /// (seeded System.Random — never touches UnityEngine.Random,
-        /// which gameplay rolls depend on). Parented to the pile GO so
-        /// the South/East Yard piles' cans hide/show with the zone.
-        /// The mound dome math mirrors CanWorldSpawner; cans sit
-        /// slightly sunk into the surface.
+        /// Dress a pile as a realistic heap (fix batch, user: make it
+        /// a realistic pile, change the cans' shape/placement). The
+        /// low wide mound (CanWorldSpawner) gives the volume; small
+        /// realistic cans (0.30-0.38 m tall, narrower lid disc) are
+        /// layered over its slope, densest/highest at the centre and
+        /// tapering to a scattered spill of single cans at the base
+        /// edge. Random yaw/tilt, most on their sides, some partly
+        /// sunk, colours rolled from the pile's own material mix.
+        /// Everything stays inside pileRadius (+ spill to +0.35 m) so
+        /// the heap edge is clear and workers stand visibly outside.
+        /// Deterministic (seeded System.Random). Parented to the pile
+        /// GO so locked-yard heaps hide/show with the zone. Capped
+        /// counts + shared materials keep it cheap on mobile.
         /// </summary>
-        private static void DressPile(GameObject pileGO, int canCount, int seed,
-            float pileRadius = 4f, float moundHeight = 2.2f)
+        private static void DressPile(GameObject pileGO, int canCount,
+            int seed, float pileRadius, float moundHeight, float[] weights)
         {
-            // Round 3: the pile read as a grey heap — dressing cans
-            // were tiny. Now each can is big, metallic, banded and
-            // bright, and there are half again as many, so the mound
-            // reads as a mountain of cans from across the yard.
             var rng = new System.Random(seed);
-            int total = canCount * 3 / 2;
-            for (int i = 0; i < total; i++)
+            for (int i = 0; i < canCount; i++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = pileRadius * Mathf.Sqrt(0.05f + 0.95f * (float)rng.NextDouble());
+                // Centre-biased radius: dense core, thinning edge.
+                float r = pileRadius * 0.96f *
+                    Mathf.Pow((float)rng.NextDouble(), 0.75f);
                 float dome = Mathf.Sqrt(Mathf.Max(0f,
                     1f - (r / pileRadius) * (r / pileRadius)));
-                float y = moundHeight * 0.35f + moundHeight * 0.5f * dome - 0.02f;
-                var pos = new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r);
-                var tilt = new Vector3(
-                    (float)(rng.NextDouble() * 160.0 - 80.0),
-                    (float)(rng.NextDouble() * 360.0),
-                    (float)(rng.NextDouble() * 160.0 - 80.0));
-                float sc = 1.5f + (float)rng.NextDouble() * 0.9f;
-                DressCan(pileGO.transform, pos, tilt, sc, rng);
+                float surfaceY = moundHeight * dome;
+                HeapCan(pileGO.transform,
+                    new Vector3(Mathf.Cos(angle) * r, surfaceY,
+                        Mathf.Sin(angle) * r),
+                    rng, weights, sunk: 0.02f + (float)rng.NextDouble() * 0.07f);
             }
-            // A spill ring of cans around the base.
-            for (int i = 0; i < total / 2; i++)
+            // Scattered spill of single cans around the base edge.
+            int spill = canCount / 5;
+            for (int i = 0; i < spill; i++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = pileRadius + 0.25f + (float)rng.NextDouble() * pileRadius * 0.3f;
-                var pos = new Vector3(Mathf.Cos(angle) * r, 0.14f,
-                    Mathf.Sin(angle) * r);
-                var tilt = new Vector3(90f,
-                    (float)(rng.NextDouble() * 360.0), 0f);
-                DressCan(pileGO.transform, pos, tilt, 1.6f, rng);
+                float r = pileRadius + 0.05f +
+                    (float)rng.NextDouble() * 0.3f;
+                HeapCan(pileGO.transform,
+                    new Vector3(Mathf.Cos(angle) * r, 0f,
+                        Mathf.Sin(angle) * r),
+                    rng, weights, sunk: 0.01f);
             }
         }
 
-        /// <summary>One big banded can for pile dressing: metallic
-        /// body + coloured label band, collider-free.</summary>
-        private static void DressCan(Transform parent, Vector3 pos,
-            Vector3 tilt, float scale, System.Random rng)
+        /// <summary>One small realistic heap can: body + narrower lid
+        /// disc, colour from the pile mix. `groundY` is the mound
+        /// surface (or ground for spill); the can rests on it, partly
+        /// sunk. ~30% upright-ish, the rest on their sides.</summary>
+        private static void HeapCan(Transform parent, Vector3 groundPos,
+            System.Random rng, float[] weights, float sunk)
         {
-            Color body = CanColors[rng.Next(CanColors.Length)];
-            Color band = CanColors[rng.Next(CanColors.Length)];
-            var holder = new GameObject("PileCan").transform;
+            float height = 0.3f + (float)rng.NextDouble() * 0.08f;
+            float diameter = 0.14f + (float)rng.NextDouble() * 0.03f;
+            bool upright = rng.NextDouble() < 0.3;
+            float yaw = (float)rng.NextDouble() * 360f;
+            Vector3 tilt = upright
+                ? new Vector3((float)rng.NextDouble() * 24f - 12f, yaw,
+                      (float)rng.NextDouble() * 24f - 12f)
+                : new Vector3(90f + (float)rng.NextDouble() * 30f - 15f,
+                      yaw, (float)rng.NextDouble() * 30f - 15f);
+            float restY = upright ? height * 0.5f : diameter * 0.5f;
+            var holder = new GameObject("HeapCan").transform;
             holder.SetParent(parent, false);
-            holder.localPosition = pos;
+            holder.localPosition = groundPos +
+                new Vector3(0f, restY - sunk, 0f);
             holder.localRotation = Quaternion.Euler(tilt);
+
+            Color body = PickHeapColor(rng, weights);
             var bodyGO = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             bodyGO.transform.SetParent(holder, false);
             bodyGO.transform.localScale =
-                new Vector3(0.19f * scale, 0.26f * scale, 0.19f * scale);
+                new Vector3(diameter, height * 0.5f, diameter);
             var bodyCollider = bodyGO.GetComponent<Collider>();
             if (bodyCollider != null) Destroy(bodyCollider);
             var bodyRenderer = bodyGO.GetComponent<MeshRenderer>();
@@ -2338,19 +2383,36 @@ namespace BillionCansFactory.World
                 bodyRenderer.shadowCastingMode =
                     UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            var bandGO = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            bandGO.transform.SetParent(holder, false);
-            bandGO.transform.localScale =
-                new Vector3(0.196f * scale, 0.11f * scale, 0.196f * scale);
-            var bandCollider = bandGO.GetComponent<Collider>();
-            if (bandCollider != null) Destroy(bandCollider);
-            var bandRenderer = bandGO.GetComponent<MeshRenderer>();
-            if (bandRenderer != null)
+            // Slightly narrower silver lid/rim disc on top.
+            var lidGO = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            lidGO.transform.SetParent(holder, false);
+            lidGO.transform.localPosition =
+                new Vector3(0f, height * 0.5f, 0f);
+            lidGO.transform.localScale =
+                new Vector3(diameter * 0.82f, 0.012f, diameter * 0.82f);
+            var lidCollider = lidGO.GetComponent<Collider>();
+            if (lidCollider != null) Destroy(lidCollider);
+            var lidRenderer = lidGO.GetComponent<MeshRenderer>();
+            if (lidRenderer != null)
             {
-                bandRenderer.material = DefaultMaterial.Metallic(band);
-                bandRenderer.shadowCastingMode =
+                lidRenderer.material = DefaultMaterial.Metallic(HeapLidColor);
+                lidRenderer.shadowCastingMode =
                     UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+        }
+
+        private static Color PickHeapColor(System.Random rng, float[] weights)
+        {
+            float roll = (float)rng.NextDouble();
+            float acc = 0f;
+            int material = HeapCanColors.Length - 1;
+            for (int i = 0; i < weights.Length && i < HeapCanColors.Length; i++)
+            {
+                acc += weights[i];
+                if (roll <= acc) { material = i; break; }
+            }
+            var variants = HeapCanColors[material];
+            return variants[rng.Next(variants.Length)];
         }
 
     }

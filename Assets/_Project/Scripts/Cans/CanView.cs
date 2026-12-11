@@ -23,12 +23,12 @@ namespace BillionCansFactory.Cans
             var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             body.name = "CanBody";
             body.transform.SetParent(transform, false);
-            body.transform.localScale = new Vector3(0.17f, 0.24f, 0.17f);
+            body.transform.localScale = new Vector3(0.15f, 0.16f, 0.15f);
             // Label band + silver top so it reads as a can (round 3).
             var band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             band.name = "CanBand";
             band.transform.SetParent(transform, false);
-            band.transform.localScale = new Vector3(0.175f, 0.1f, 0.175f);
+            band.transform.localScale = new Vector3(0.155f, 0.07f, 0.155f);
             var bandCollider = band.GetComponent<Collider>();
             if (bandCollider != null) Destroy(bandCollider);
             var bandRenderer = band.GetComponent<MeshRenderer>();
@@ -38,8 +38,8 @@ namespace BillionCansFactory.Cans
             var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             top.name = "CanTop";
             top.transform.SetParent(transform, false);
-            top.transform.localPosition = new Vector3(0f, 0.24f, 0f);
-            top.transform.localScale = new Vector3(0.15f, 0.02f, 0.15f);
+            top.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            top.transform.localScale = new Vector3(0.125f, 0.015f, 0.125f);
             var topCollider = top.GetComponent<Collider>();
             if (topCollider != null) Destroy(topCollider);
             var topRenderer = top.GetComponent<MeshRenderer>();
