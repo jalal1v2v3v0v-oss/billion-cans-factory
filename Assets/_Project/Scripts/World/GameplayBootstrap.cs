@@ -625,6 +625,7 @@ namespace BillionCansFactory.World
             BuildPerimeterFence();
             ScatterRocksAndGrass();
             ScatterFlowers();
+            BuildBillboards();
             BuildClouds();
         }
 
@@ -851,6 +852,125 @@ namespace BillionCansFactory.World
                     new Vector3(x, 0.3f, z), new Vector3(0.16f, 0.12f, 0.16f),
                     petalColors[rng.Next(petalColors.Length)], castShadow: false);
             }
+        }
+
+
+        /// <summary>
+        /// Fixed advertising billboards (user request 2026-12-11:
+        /// "make the advertising signs fixed and more realistic").
+        /// Real structures: two steel poles on concrete footings, a
+        /// framed board with a poster — headline, sub-line and a big
+        /// banded can graphic — plus a top light bar. Three around
+        /// the yard, all facing the play area.
+        /// </summary>
+        private static void BuildBillboards()
+        {
+            CreateBillboard(new Vector3(-7.5f, 0f, 13.5f), 180f,
+                "BILLION CANS", "FACTORY 3D",
+                new Color(0.08f, 0.3f, 0.55f), new Color(0.98f, 0.8f, 0.25f));
+            CreateBillboard(new Vector3(13.5f, 0f, 13f), 180f,
+                "RECYCLE!", "EVERY CAN COUNTS",
+                new Color(0.1f, 0.45f, 0.25f), Color.white);
+            CreateBillboard(new Vector3(-16.5f, 0f, -9f), 115f,
+                "SELL CANS", "BEST PRICES HERE",
+                new Color(0.55f, 0.16f, 0.14f), new Color(0.98f, 0.85f, 0.4f));
+        }
+
+        private static void CreateBillboard(Vector3 position, float yaw,
+            string headline, string subline, Color poster, Color ink)
+        {
+            var root = new GameObject("Billboard").transform;
+            root.position = position;
+            root.rotation = Quaternion.Euler(0f, yaw, 0f);
+            var steel = new Color(0.42f, 0.45f, 0.5f);
+            var darkSteel = new Color(0.28f, 0.3f, 0.34f);
+            var concrete = new Color(0.6f, 0.6f, 0.58f);
+
+            // Concrete footings + twin steel poles + cross braces.
+            foreach (float sx in new[] { -1.9f, 1.9f })
+            {
+                CreatePrim("BillboardFooting", PrimitiveType.Cube,
+                    new Vector3(sx, 0.25f, 0f), new Vector3(0.9f, 0.5f, 0.9f),
+                    concrete, parent: root);
+                CreatePrim("BillboardPole", PrimitiveType.Cylinder,
+                    new Vector3(sx, 2.1f, 0f), new Vector3(0.34f, 2.1f, 0.34f),
+                    steel, parent: root);
+            }
+            CreatePrim("BillboardBrace", PrimitiveType.Cube,
+                new Vector3(0f, 1.5f, -0.12f), new Vector3(4.1f, 0.14f, 0.14f),
+                darkSteel, parent: root);
+            CreatePrim("BillboardBrace", PrimitiveType.Cube,
+                new Vector3(0f, 2.9f, -0.12f), new Vector3(4.1f, 0.14f, 0.14f),
+                darkSteel, parent: root);
+
+            // Framed board: dark frame, poster face, white inner border.
+            CreatePrim("BillboardFrame", PrimitiveType.Cube,
+                new Vector3(0f, 4.35f, 0f), new Vector3(5.6f, 2.9f, 0.18f),
+                darkSteel, parent: root);
+            CreatePrim("BillboardPoster", PrimitiveType.Cube,
+                new Vector3(0f, 4.35f, 0.11f), new Vector3(5.3f, 2.6f, 0.05f),
+                poster, parent: root);
+            CreatePrim("BillboardBorderTop", PrimitiveType.Cube,
+                new Vector3(0f, 5.52f, 0.15f), new Vector3(5.05f, 0.09f, 0.03f),
+                Color.white, parent: root, castShadow: false);
+            CreatePrim("BillboardBorderBottom", PrimitiveType.Cube,
+                new Vector3(0f, 3.18f, 0.15f), new Vector3(5.05f, 0.09f, 0.03f),
+                Color.white, parent: root, castShadow: false);
+            // Top light bar with three lamp heads.
+            CreatePrim("BillboardLightBar", PrimitiveType.Cube,
+                new Vector3(0f, 5.95f, 0.35f), new Vector3(4.6f, 0.09f, 0.09f),
+                darkSteel, parent: root);
+            foreach (float sx in new[] { -1.8f, 0f, 1.8f })
+            {
+                CreatePrim("BillboardLampArm", PrimitiveType.Cube,
+                    new Vector3(sx, 5.88f, 0.18f), new Vector3(0.07f, 0.07f, 0.4f),
+                    darkSteel, parent: root);
+                CreatePrim("BillboardLamp", PrimitiveType.Sphere,
+                    new Vector3(sx, 5.82f, 0.38f), new Vector3(0.3f, 0.2f, 0.3f),
+                    new Color(1f, 0.85f, 0.5f), parent: root, emissive: true,
+                    castShadow: false);
+            }
+
+            // Big banded can graphic on the poster (right side).
+            var canHolder = new GameObject("BillboardCan").transform;
+            canHolder.SetParent(root, false);
+            canHolder.localPosition = new Vector3(1.75f, 4.35f, 0.22f);
+            canHolder.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            CreatePrim("BillboardCanBody", PrimitiveType.Cylinder,
+                Vector3.zero, new Vector3(0.95f, 0.85f, 0.3f),
+                new Color(0.8f, 0.82f, 0.86f), parent: canHolder);
+            CreatePrim("BillboardCanBand", PrimitiveType.Cylinder,
+                Vector3.zero, new Vector3(0.98f, 0.4f, 0.31f),
+                new Color(0.85f, 0.3f, 0.22f), parent: canHolder);
+            CreatePrim("BillboardCanTop", PrimitiveType.Cylinder,
+                new Vector3(0f, 0.88f, 0f), new Vector3(0.8f, 0.06f, 0.26f),
+                new Color(0.65f, 0.67f, 0.7f), parent: canHolder);
+
+            // Poster text (left side). TextMesh readable face is -Z,
+            // so each line is yawed 180 inside the root.
+            BillboardText(root, headline, new Vector3(-0.85f, 4.85f, 0.2f),
+                92, ink);
+            BillboardText(root, subline, new Vector3(-0.85f, 4.05f, 0.2f),
+                52, Color.white);
+            BillboardText(root, "DAFTAR HIKAYAT", new Vector3(-0.85f, 3.5f, 0.2f),
+                40, ink);
+        }
+
+        private static void BillboardText(Transform root, string text,
+            Vector3 localPosition, int fontSize, Color color)
+        {
+            var go = new GameObject("BillboardText");
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            tm.fontSize = fontSize;
+            tm.characterSize = 0.1f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = color;
         }
 
         private static void CreateLamp(Vector3 position)
