@@ -261,6 +261,8 @@ namespace BillionCansFactory.UI
             1 => Arabic ? "ألمنيوم" : "Aluminum",
             2 => Arabic ? "زجاج" : "Glass",
             3 => Arabic ? "مختلط" : "Mixed",
+            4 => Arabic ? "ملونة" : "Coloured",
+            5 => Arabic ? "تالفة" : "Damaged",
             _ => Arabic ? "بلاستيك" : "Plastic",
         };
 

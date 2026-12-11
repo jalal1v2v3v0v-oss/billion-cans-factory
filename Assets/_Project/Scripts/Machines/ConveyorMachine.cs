@@ -30,14 +30,16 @@ namespace BillionCansFactory.Machines
 
         protected override MachinePort CreateInputPort() =>
             new MachinePort(PortType.Input,
-                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed },
-                new[] { CanState.Dirty, CanState.Clean, CanState.Sorted, CanState.Crushed, CanState.Packed },
+                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed,
+                    CanMaterial.Coloured, CanMaterial.Damaged },
+                new[] { CanState.Dirty, CanState.Clean, CanState.Sorted, CanState.Crushed, CanState.Packed, CanState.Premium },
                 inputBufferCapacity);
 
         protected override MachinePort CreateOutputPort() =>
             new MachinePort(PortType.Output,
-                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed },
-                new[] { CanState.Dirty, CanState.Clean, CanState.Sorted, CanState.Crushed, CanState.Packed },
+                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed,
+                    CanMaterial.Coloured, CanMaterial.Damaged },
+                new[] { CanState.Dirty, CanState.Clean, CanState.Sorted, CanState.Crushed, CanState.Packed, CanState.Premium },
                 outputBufferCapacity);
 
         public override void TickProcessing(float deltaTime)

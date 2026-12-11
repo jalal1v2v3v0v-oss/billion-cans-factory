@@ -42,8 +42,8 @@ namespace BillionCansFactory.Cans
         private Vector3 _moundBaseScale;
 
         // Material mix weights, in definitions order (Aluminum, Plastic,
-        // Glass, Mixed). Replaceable for richer piles (South Yard, Phase D).
-        private float[] _weights = { 0.50f, 0.30f, 0.15f, 0.05f };
+        // Glass, Mixed, Coloured, Damaged — Batch C).
+        private float[] _weights = { 0.40f, 0.24f, 0.12f, 0.04f, 0.12f, 0.08f };
 
         /// <summary>Replace the material mix weights (must match definitions order).</summary>
         public void SetWeights(float[] weights)
@@ -245,6 +245,8 @@ namespace BillionCansFactory.Cans
                 CreateDefinition("Plastic Bottle", CanMaterial.Plastic, 0.02f, 0.6f, 1, new Color(0.55f, 0.75f, 0.9f)),
                 CreateDefinition("Glass Bottle", CanMaterial.Glass, 0.2f, 0.4f, 1, new Color(0.45f, 0.75f, 0.45f)),
                 CreateDefinition("Mixed Container", CanMaterial.Mixed, 0.05f, 0.8f, 0, new Color(0.6f, 0.5f, 0.35f)),
+                CreateDefinition("Coloured Can", CanMaterial.Coloured, 0.015f, 0.55f, 1, new Color(0.9f, 0.25f, 0.75f)),
+                CreateDefinition("Damaged Can", CanMaterial.Damaged, 0.015f, 0.85f, 1, new Color(0.35f, 0.3f, 0.25f)),
             };
             return list;
         }

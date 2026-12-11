@@ -9,6 +9,9 @@ namespace BillionCansFactory.Cans
         Plastic,
         Aluminum,
         Glass,
-        Mixed
+        Mixed,
+        // Batch C (appended: save files store the int value).
+        Coloured, // painted cans: mid value, distinct bright tint
+        Damaged   // dented cans: low value, still sellable (min 1)
     }
 }

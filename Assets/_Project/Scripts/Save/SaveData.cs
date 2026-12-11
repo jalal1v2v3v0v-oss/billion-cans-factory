@@ -101,6 +101,8 @@ namespace BillionCansFactory.Save
             public long quantity;
             public float quality;
             public bool isInput;
+            // Batch C: Premium already counted at manufacture.
+            public bool counted;
         }
     }
 }

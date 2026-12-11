@@ -12,6 +12,10 @@ namespace BillionCansFactory.Cans
         Sorted,
         Crushed,
         Packed,
-        Rejected
+        Rejected,
+        // Batch C (appended): recycle-manufactured Premium product.
+        // Value = contents x1.2; counted toward the billion at
+        // manufacture, not at sale (V2.1 doc correction).
+        Premium
     }
 }

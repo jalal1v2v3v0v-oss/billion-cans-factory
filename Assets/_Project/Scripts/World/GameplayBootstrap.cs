@@ -318,19 +318,19 @@ namespace BillionCansFactory.World
             var trim = new Color(0.85f, 0.55f, 0.15f);
             var window = new Color(0.62f, 0.82f, 0.95f);
 
-            CreateBox("FactoryBackWall", new Vector3(7f, 2.5f, -12.5f),
-                new Vector3(24f, 5f, 0.4f), wall, removeCollider: true);
+            CreateBox("FactoryBackWall", new Vector3(9.5f, 2.5f, -12.5f),
+                new Vector3(29f, 5f, 0.4f), wall, removeCollider: true);
             CreateBox("FactoryLeftWall", new Vector3(-4.5f, 2.5f, -11f),
                 new Vector3(0.4f, 5f, 3.5f), wall, removeCollider: true);
-            CreateBox("FactoryRightWall", new Vector3(18.5f, 2.5f, -11f),
+            CreateBox("FactoryRightWall", new Vector3(24f, 2.5f, -11f),
                 new Vector3(0.4f, 5f, 3.5f), wall, removeCollider: true);
             // Skirting band along the back wall base.
-            CreateBox("FactorySkirt", new Vector3(7f, 0.35f, -12.28f),
-                new Vector3(24f, 0.7f, 0.06f), wallDark, removeCollider: true);
+            CreateBox("FactorySkirt", new Vector3(9.5f, 0.35f, -12.28f),
+                new Vector3(29f, 0.7f, 0.06f), wallDark, removeCollider: true);
 
             // Window strips on the back wall (emissive-look panes with
             // mullions), below the sign board.
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 10; i++)
             {
                 float x = -3f + i * 2.85f;
                 CreatePrim("FactoryWindow", PrimitiveType.Cube,
@@ -342,18 +342,18 @@ namespace BillionCansFactory.World
                     new Vector3(2.2f, 0.09f, 0.08f), trim, removeCollider: true);
             }
             // Side wall windows.
-            foreach (float sx in new[] { -4.27f, 18.27f })
+            foreach (float sx in new[] { -4.27f, 23.77f })
                 CreatePrim("FactorySideWindow", PrimitiveType.Cube,
                     new Vector3(sx, 2.85f, -11f), new Vector3(0.06f, 0.95f, 2.2f),
                     window, emissive: true, castShadow: false);
 
             // Roof with overhang + fascia trim + beams.
-            CreateBox("FactoryRoof", new Vector3(7f, 5.25f, -10.9f),
-                new Vector3(25f, 0.3f, 4.6f), new Color(0.36f, 0.3f, 0.28f),
+            CreateBox("FactoryRoof", new Vector3(9.5f, 5.25f, -10.9f),
+                new Vector3(30f, 0.3f, 4.6f), new Color(0.36f, 0.3f, 0.28f),
                 removeCollider: true);
-            CreateBox("RoofFascia", new Vector3(7f, 5.02f, -8.66f),
-                new Vector3(25f, 0.42f, 0.12f), trim, removeCollider: true);
-            for (int i = 0; i < 6; i++)
+            CreateBox("RoofFascia", new Vector3(9.5f, 5.02f, -8.66f),
+                new Vector3(30f, 0.42f, 0.12f), trim, removeCollider: true);
+            for (int i = 0; i < 7; i++)
                 CreateBox("RoofBeam" + i, new Vector3(-3.5f + i * 4.2f, 4.92f, -10.9f),
                     new Vector3(0.25f, 0.25f, 4f), new Color(0.4f, 0.36f, 0.3f),
                     removeCollider: true);
@@ -361,7 +361,7 @@ namespace BillionCansFactory.World
             // Front pillars + header beam: the open entrance facing
             // spawn. Pillars sit between machines (x -3.5..17.5) so
             // they never visually block a machine front.
-            foreach (float x in new[] { -4.2f, 2.5f, 8.5f, 14.5f, 18.2f })
+            foreach (float x in new[] { -4.2f, 2.5f, 8.5f, 14.5f, 20.5f, 23.7f })
             {
                 CreateBox("FactoryPillar", new Vector3(x, 2.45f, -8.75f),
                     new Vector3(0.45f, 4.9f, 0.45f), wallDark, removeCollider: true);
@@ -370,27 +370,27 @@ namespace BillionCansFactory.World
                 CreateBox("PillarBase", new Vector3(x, 0.25f, -8.75f),
                     new Vector3(0.65f, 0.5f, 0.65f), wallDark, removeCollider: true);
             }
-            CreateBox("FactoryHeader", new Vector3(7f, 4.55f, -8.75f),
-                new Vector3(23.4f, 0.5f, 0.35f), wallDark, removeCollider: true);
+            CreateBox("FactoryHeader", new Vector3(9.5f, 4.55f, -8.75f),
+                new Vector3(28.4f, 0.5f, 0.35f), wallDark, removeCollider: true);
 
             // Chimney behind the right end of the building + smoke.
-            CreateCyl("Chimney", new Vector3(17.6f, 3.6f, -13.6f),
+            CreateCyl("Chimney", new Vector3(23.2f, 3.6f, -13.6f),
                 0.55f, 7.2f, new Color(0.62f, 0.3f, 0.24f));
-            CreateCyl("ChimneyBand", new Vector3(17.6f, 6.4f, -13.6f),
+            CreateCyl("ChimneyBand", new Vector3(23.2f, 6.4f, -13.6f),
                 0.6f, 0.35f, new Color(0.85f, 0.82f, 0.78f));
-            CreateCyl("ChimneyCap", new Vector3(17.6f, 7.3f, -13.6f),
+            CreateCyl("ChimneyCap", new Vector3(23.2f, 7.3f, -13.6f),
                 0.68f, 0.25f, new Color(0.25f, 0.25f, 0.28f));
-            BuildChimneySmoke(new Vector3(17.6f, 7.55f, -13.6f));
+            BuildChimneySmoke(new Vector3(23.2f, 7.55f, -13.6f));
 
             // Sign board + 3D text on the back wall, facing the player.
-            CreateBox("FactorySignBoard", new Vector3(7f, 4.1f, -12.25f),
+            CreateBox("FactorySignBoard", new Vector3(9.5f, 4.1f, -12.25f),
                 new Vector3(15f, 1.7f, 0.12f), new Color(0.08f, 0.1f, 0.13f), removeCollider: true);
-            CreateBox("SignTrimTop", new Vector3(7f, 5.0f, -12.24f),
+            CreateBox("SignTrimTop", new Vector3(9.5f, 5.0f, -12.24f),
                 new Vector3(15.2f, 0.12f, 0.1f), trim, removeCollider: true);
-            CreateBox("SignTrimBottom", new Vector3(7f, 3.2f, -12.24f),
+            CreateBox("SignTrimBottom", new Vector3(9.5f, 3.2f, -12.24f),
                 new Vector3(15.2f, 0.12f, 0.1f), trim, removeCollider: true);
             AddSign("FactorySign", "BILLION CANS FACTORY",
-                new Vector3(7f, 4.1f, -12.15f), 96, Color.yellow);
+                new Vector3(9.5f, 4.1f, -12.15f), 96, Color.yellow);
             // Kiosk sign (board + booth are in BuildKiosk).
             AddSign("KioskSign", "SELL", new Vector3(6f, 2.95f, -3.86f), 52, Color.green);
         }
@@ -1075,30 +1075,42 @@ namespace BillionCansFactory.World
 
         private void BuildFactory()
         {
-            // Line (guide sections 11, 12): sorter -> washer -> crusher
-            // -> packer, with a conveyor between each pair. The dryer is
-            // merged into the washer for Phase C (the guide allows this).
-            // Positions run west->east along z = -10, facing the player.
+            // Line (Batch C): sorter -> washer -> dryer -> crusher ->
+            // recycle (Premium) -> packer, conveyor between each pair.
+            // Stations every 2.55m west->east along z = -10; the
+            // factory shell was extended east to fit dryer + recycle.
             var sorter = CreateMachine<SorterMachine>("sorter", "Sorter",
-                new Vector3(-2f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
+                new Vector3(-3.5f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
                 new Color(0.9f, 0.75f, 0.15f), 2f);
             var conv1 = CreateMachine<ConveyorMachine>("conveyor_1", "Conveyor",
-                new Vector3(1f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
+                new Vector3(-0.95f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
                 new Color(0.5f, 0.5f, 0.55f), 1f);
             var washer = CreateMachine<WasherMachine>("washer", "Washer",
-                new Vector3(4f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
+                new Vector3(1.6f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
                 new Color(0.2f, 0.5f, 0.9f), 3f);
             var conv2 = CreateMachine<ConveyorMachine>("conveyor_2", "Conveyor",
-                new Vector3(7f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
+                new Vector3(4.15f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
+                new Color(0.5f, 0.5f, 0.55f), 1f);
+            var dryer = CreateMachine<DryerMachine>("dryer", "Dryer",
+                new Vector3(6.7f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
+                new Color(0.95f, 0.55f, 0.15f), 2f);
+            var conv3 = CreateMachine<ConveyorMachine>("conveyor_3", "Conveyor",
+                new Vector3(9.25f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
                 new Color(0.5f, 0.5f, 0.55f), 1f);
             var crusher = CreateMachine<CrusherMachine>("crusher", "Crusher",
-                new Vector3(10f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
+                new Vector3(11.8f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
                 new Color(0.8f, 0.25f, 0.2f), 2f);
-            var conv3 = CreateMachine<ConveyorMachine>("conveyor_3", "Conveyor",
-                new Vector3(13f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
+            var conv4 = CreateMachine<ConveyorMachine>("conveyor_4", "Conveyor",
+                new Vector3(14.35f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
+                new Color(0.5f, 0.5f, 0.55f), 1f);
+            var recycle = CreateMachine<RecycleMachine>("recycle", "Recycle",
+                new Vector3(16.9f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
+                new Color(0.55f, 0.25f, 0.8f), 3f);
+            var conv5 = CreateMachine<ConveyorMachine>("conveyor_5", "Conveyor",
+                new Vector3(19.45f, 0f, -10f), new Vector3(2.2f, 0.5f, 1.2f),
                 new Color(0.5f, 0.5f, 0.55f), 1f);
             var packer = CreateMachine<PackerMachine>("packer", "Packer",
-                new Vector3(16f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
+                new Vector3(22f, 0f, -10f), new Vector3(2.2f, 1.6f, 1.6f),
                 new Color(0.2f, 0.7f, 0.3f), 2f);
 
             _sorter = sorter;
@@ -1107,24 +1119,29 @@ namespace BillionCansFactory.World
             _factoryGraph.Link(sorter, conv1);
             _factoryGraph.Link(conv1, washer);
             _factoryGraph.Link(washer, conv2);
-            _factoryGraph.Link(conv2, crusher);
-            _factoryGraph.Link(crusher, conv3);
-            _factoryGraph.Link(conv3, packer);
+            _factoryGraph.Link(conv2, dryer);
+            _factoryGraph.Link(dryer, conv3);
+            _factoryGraph.Link(conv3, crusher);
+            _factoryGraph.Link(crusher, conv4);
+            _factoryGraph.Link(conv4, recycle);
+            _factoryGraph.Link(recycle, conv5);
+            _factoryGraph.Link(conv5, packer);
 
             // Overhead pipes joining neighbouring machines.
-            float[] lineX = { -2f, 1f, 4f, 7f, 10f, 13f, 16f };
+            float[] lineX = { -3.5f, -0.95f, 1.6f, 4.15f, 6.7f, 9.25f,
+                11.8f, 14.35f, 16.9f, 19.45f, 22f };
             var pipeColor = new Color(0.62f, 0.64f, 0.68f);
             for (int i = 0; i < lineX.Length - 1; i++)
             {
                 float midX = (lineX[i] + lineX[i + 1]) * 0.5f;
                 CreateCyl("LinePipe", new Vector3(midX, 2.05f, -10.45f),
-                    0.09f, 3f, pipeColor, new Vector3(0f, 0f, 90f));
+                    0.09f, 2.55f, pipeColor, new Vector3(0f, 0f, 90f));
                 CreatePrim("PipeJoint", PrimitiveType.Sphere,
                     new Vector3(lineX[i] + 0.9f, 2.05f, -10.45f),
                     new Vector3(0.26f, 0.26f, 0.26f), pipeColor);
             }
             CreatePrim("PipeJoint", PrimitiveType.Sphere,
-                new Vector3(16.9f, 2.05f, -10.45f),
+                new Vector3(22.9f, 2.05f, -10.45f),
                 new Vector3(0.26f, 0.26f, 0.26f), pipeColor);
         }
 
@@ -1146,6 +1163,12 @@ namespace BillionCansFactory.World
             CreateBox(displayName + "Body", position + new Vector3(0f, size.y / 2f, 0f),
                 size, color, removeCollider: true);
             DressMachine(go, displayName, position, size, color);
+            // Batch C: fixed name sign over every real machine so the
+            // longer line (dryer/recycle) stays readable.
+            if (displayName != "Conveyor")
+                AddSign(displayName + "Sign", displayName.ToUpperInvariant(),
+                    position + new Vector3(0f, size.y + 0.85f, 0.55f),
+                    44, Color.white);
 
             // Status light on a short pole at the front-right corner:
             // green working, yellow idle, red blocked. (Was centred on
@@ -1314,6 +1337,50 @@ namespace BillionCansFactory.World
                         removeCollider: true);
                     break;
                 }
+                case "Dryer":
+                {
+                    // Hot-air drum with spinning fan + heat vents.
+                    var drum = CreateCyl("DryerDrum",
+                        new Vector3(0f, 0.95f, 0.84f), 0.52f, 0.1f,
+                        new Color(0.95f, 0.6f, 0.2f),
+                        new Vector3(90f, 0f, 0f), parent: go.transform);
+                    CreatePrim("DryerFanMark", PrimitiveType.Cube,
+                        new Vector3(0f, 0.3f, 0.06f),
+                        new Vector3(0.12f, 0.5f, 0.04f), darkSteel,
+                        parent: drum.transform, castShadow: false);
+                    drum.AddComponent<AmbientAnimator>()
+                        .Spin(Vector3.up, 160f);
+                    for (int i = 0; i < 3; i++)
+                        CreateBox("DryerVent",
+                            position + new Vector3(-0.6f + i * 0.6f, 1.95f, -0.3f),
+                            new Vector3(0.4f, 0.35f, 0.5f), steel,
+                            removeCollider: true);
+                    break;
+                }
+                case "Recycle":
+                {
+                    // Premium press: gold cube stack + rotating ring.
+                    var ring = CreatePrim("RecycleRing", PrimitiveType.Cylinder,
+                        new Vector3(0f, 2.15f, 0f),
+                        new Vector3(1.1f, 0.12f, 1.1f),
+                        new Color(0.2f, 0.75f, 0.35f), parent: go.transform);
+                    CreatePrim("RecycleRingMark", PrimitiveType.Sphere,
+                        new Vector3(0.5f, 0.1f, 0f),
+                        new Vector3(0.2f, 0.2f, 0.2f),
+                        new Color(0.95f, 0.8f, 0.2f),
+                        parent: ring.transform, castShadow: false);
+                    ring.AddComponent<AmbientAnimator>().Spin(Vector3.up, 55f);
+                    var gold = new Color(0.95f, 0.78f, 0.2f);
+                    CreateBox("PremiumCube1",
+                        position + new Vector3(0.75f, 0.28f, 1.15f),
+                        new Vector3(0.55f, 0.55f, 0.55f), gold,
+                        removeCollider: true);
+                    CreateBox("PremiumCube2",
+                        position + new Vector3(0.72f, 0.82f, 1.12f),
+                        new Vector3(0.45f, 0.45f, 0.45f), gold * 0.92f,
+                        removeCollider: true);
+                    break;
+                }
                 case "Conveyor":
                 {
                     // Legs, side rails, dark belt + scrolling stripes.
@@ -1460,7 +1527,7 @@ namespace BillionCansFactory.World
             pileCollider.radius = 4.5f;
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _southPile = spawner;
-            spawner.SetWeights(new[] { 0.70f, 0.20f, 0.08f, 0.02f });
+            spawner.SetWeights(new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
             DressPile(pileGO, 44, 777001);
 
             var fenceGO = new GameObject("SouthYardFence");
@@ -1519,7 +1586,7 @@ namespace BillionCansFactory.World
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _eastPile = spawner;
             spawner.ConfigurePile(3f, 1.9f, 20);
-            spawner.SetWeights(new[] { 0.85f, 0.10f, 0.04f, 0.01f });
+            spawner.SetWeights(new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
             DressPile(pileGO, 40, 555013, 3f, 1.9f);
             // Golden marker ring so the rich pile reads at a glance.
             CreatePrim("EastPileRing", PrimitiveType.Cylinder,
@@ -1591,7 +1658,7 @@ namespace BillionCansFactory.World
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _westPile = spawner;
             spawner.ConfigurePile(3.2f, 2f, 20);
-            spawner.SetWeights(new[] { 0.92f, 0.05f, 0.02f, 0.01f });
+            spawner.SetWeights(new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
             DressPile(pileGO, 44, 999331, 3.2f, 2f);
             CreatePrim("WestPileRing", PrimitiveType.Cylinder,
                 new Vector3(0f, 0.03f, 0f), new Vector3(7f, 0.03f, 7f),
@@ -1822,6 +1889,7 @@ namespace BillionCansFactory.World
                             quantity = current.Quantity,
                             quality = current.Quality,
                             isInput = true,
+                            counted = current.Counted,
                         });
                     }
                 }
@@ -1843,6 +1911,7 @@ namespace BillionCansFactory.World
                     quantity = batch.Quantity,
                     quality = batch.Quality,
                     isInput = isInput,
+                    counted = batch.Counted,
                 });
             }
         }
@@ -1937,7 +2006,8 @@ namespace BillionCansFactory.World
                     if (!byId.ContainsKey(entry.machineId)) continue;
                     var batch = new ProcessingBatch(
                         (CanMaterial)entry.material, (CanState)entry.state,
-                        entry.quantity, entry.quality);
+                        entry.quantity, entry.quality)
+                    { Counted = entry.counted };
                     var dict = entry.isInput ? inputById : outputById;
                     if (!dict.TryGetValue(entry.machineId, out var list))
                     {
@@ -2076,6 +2146,8 @@ namespace BillionCansFactory.World
             new Color(0.25f, 0.65f, 0.35f), // green print
             new Color(0.9f, 0.65f, 0.15f),  // gold print
             new Color(0.55f, 0.75f, 0.9f),  // plastic bottle blue
+            new Color(0.9f, 0.25f, 0.75f),  // Batch C coloured cans
+            new Color(0.35f, 0.3f, 0.25f),  // Batch C damaged cans
         };
 
         /// <summary>

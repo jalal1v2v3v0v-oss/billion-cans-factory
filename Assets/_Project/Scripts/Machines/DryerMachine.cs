@@ -11,13 +11,15 @@ namespace BillionCansFactory.Machines
     {
         protected override MachinePort CreateInputPort() =>
             new MachinePort(PortType.Input,
-                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed },
+                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed,
+                    CanMaterial.Coloured, CanMaterial.Damaged },
                 new[] { CanState.Clean },
                 inputBufferCapacity);
 
         protected override MachinePort CreateOutputPort() =>
             new MachinePort(PortType.Output,
-                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed },
+                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed,
+                    CanMaterial.Coloured, CanMaterial.Damaged },
                 new[] { CanState.Clean },
                 outputBufferCapacity);
 

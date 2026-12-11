@@ -38,18 +38,24 @@ namespace BillionCansFactory.Economy
             long basePrice = material switch
             {
                 CanMaterial.Aluminum => 2,
+                CanMaterial.Coloured => 2, // Batch C: mid value
                 CanMaterial.Glass => 1,
                 CanMaterial.Plastic => 1,
+                CanMaterial.Damaged => 1, // Batch C: low, min-1 rule
                 _ => 1, // Mixed: sells cheap instead of staying stuck
             };
             if (state == CanState.Packed) basePrice += 1;
+            // Batch C Premium: value = contents x1.2 (V2.1 doc: NOT
+            // x10 — that double-counted the 10 cans in a cube).
+            float premiumFactor = state == CanState.Premium ? 1.2f : 1f;
             if (state == CanState.Crushed) basePrice += 0; // crushed adds value only when packed
             // Round-2 improvement: every non-rejected can sells for at
             // least 1 coin. Before, a dirty glass/plastic/mixed can
             // floored to 0 and stayed in the bag forever ("needs
             // sorting first") — pure friction in the early game.
             // Batch A: golden-can boost doubles sell prices for 30s.
-            long price = (long)(basePrice * UnityEngine.Mathf.Clamp01(quality)
+            long price = (long)(basePrice * premiumFactor
+                * UnityEngine.Mathf.Clamp01(quality)
                 * SellPriceMultiplier * GameStats.EarningsMultiplier);
             return System.Math.Max(1, price);
         }
@@ -64,7 +70,10 @@ namespace BillionCansFactory.Economy
             long price = GetBatchPrice(batch);
             if (price <= 0) return 0;
             _wallet.Add(price);
-            _counter.RegisterProcessed(batch.Quantity);
+            // Premium was counted at manufacture (Batch C); counting
+            // again here would inflate the billion total.
+            if (!batch.Counted)
+                _counter.RegisterProcessed(batch.Quantity);
             // Batch B special orders count cans SOLD by material
             // (manual kiosk + packer both funnel through here).
             GameStats.OnSold?.Invoke((int)batch.Material,

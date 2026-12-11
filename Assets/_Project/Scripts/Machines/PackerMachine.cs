@@ -45,21 +45,30 @@ namespace BillionCansFactory.Machines
 
         protected override MachinePort CreateInputPort() =>
             new MachinePort(PortType.Input,
-                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed },
-                new[] { CanState.Crushed },
+                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed,
+                    CanMaterial.Coloured, CanMaterial.Damaged },
+                new[] { CanState.Crushed, CanState.Premium },
                 inputBufferCapacity);
 
         protected override MachinePort CreateOutputPort() =>
             new MachinePort(PortType.Output,
-                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed },
-                new[] { CanState.Packed },
+                new[] { CanMaterial.Plastic, CanMaterial.Aluminum, CanMaterial.Glass, CanMaterial.Mixed,
+                    CanMaterial.Coloured, CanMaterial.Damaged },
+                new[] { CanState.Packed, CanState.Premium },
                 outputBufferCapacity);
 
 
         protected override ProcessingBatch ProcessBatch(ProcessingBatch input)
         {
-            // One packed bundle per batch; quality bonus raises sell value.
-            return new ProcessingBatch(input.Material, CanState.Packed, input.Quantity, Mathf.Min(1f, input.Quality + 0.1f));
+            // One packed bundle per batch; quality bonus raises sell
+            // value. Premium batches stay Premium (x1.2 value, already
+            // counted at manufacture) — packing must not downgrade or
+            // double-count them.
+            var state = input.State == CanState.Premium
+                ? CanState.Premium : CanState.Packed;
+            return new ProcessingBatch(input.Material, state,
+                input.Quantity, Mathf.Min(1f, input.Quality + 0.1f))
+            { Counted = input.Counted };
         }
     }
 }

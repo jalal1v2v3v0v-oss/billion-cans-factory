@@ -13,6 +13,10 @@ namespace BillionCansFactory.Factory
         public CanState State;
         public long Quantity;
         public float Quality; // 0..1, affects sell value
+        // Batch C: true once the cans were already counted toward
+        // the billion (Premium counts at manufacture). SellBatch
+        // must not count them again. Default false = old saves.
+        public bool Counted;
 
         public ProcessingBatch(CanMaterial material, CanState state, long quantity, float quality = 1f)
         {
@@ -20,6 +24,7 @@ namespace BillionCansFactory.Factory
             State = state;
             Quantity = quantity;
             Quality = quality;
+            Counted = false;
         }
 
         public bool IsValid => Quantity > 0;

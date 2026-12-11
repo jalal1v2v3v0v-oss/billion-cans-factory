@@ -246,10 +246,12 @@ namespace BillionCansFactory.World
             // Aluminum / Plastic / Glass (Mixed excluded: piles hold
             // little of it and it reads as "wrong type" to players).
             int[] materials = { (int)CanMaterial.Aluminum,
-                (int)CanMaterial.Plastic, (int)CanMaterial.Glass };
+                (int)CanMaterial.Plastic, (int)CanMaterial.Glass,
+                (int)CanMaterial.Coloured }; // Batch C
             _orderMaterial = materials[UnityEngine.Random.Range(0, materials.Length)];
             _orderTarget = 15 + 5 * UnityEngine.Random.Range(0, 4); // 15..30
-            long basePrice = _orderMaterial == (int)CanMaterial.Aluminum ? 2 : 1;
+            long basePrice = _orderMaterial == (int)CanMaterial.Aluminum
+                || _orderMaterial == (int)CanMaterial.Coloured ? 2 : 1;
             _orderReward = _orderTarget * basePrice * 2; // +sale ≈ x3 total
             _orderProgress = 0;
             _orderLeft = OrderDeadline;
