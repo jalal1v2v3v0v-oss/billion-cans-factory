@@ -21,7 +21,7 @@ namespace BillionCansFactory.Save
         public string BackupPath => Path.Combine(Application.persistentDataPath, BackupFileName);
         private string TempPath => Path.Combine(Application.persistentDataPath, TempFileName);
 
-        public bool HasSave => File.Exists(SavePath);
+        public bool HasSave => File.Exists(SavePath) || File.Exists(BackupPath);
 
         public bool Save(SaveData data)
         {
@@ -34,6 +34,7 @@ namespace BillionCansFactory.Save
                 if (File.Exists(SavePath))
                     File.Copy(SavePath, BackupPath, overwrite: true);
                 if (File.Exists(SavePath)) File.Delete(SavePath);
+                if (File.Exists(BackupPath)) File.Delete(BackupPath);
                 File.Move(TempPath, SavePath);
                 return true;
             }
@@ -47,11 +48,26 @@ namespace BillionCansFactory.Save
 
         public bool TryLoad(out SaveData data)
         {
+            // Batch A safe save: if the main file is missing/corrupt,
+            // fall back to the .bak copy kept by Save().
+            if (TryLoadFile(SavePath, out data)) return true;
+            if (TryLoadFile(BackupPath, out data))
+            {
+                Debug.LogWarning("[SaveService] Main save unreadable; " +
+                    "recovered from backup.");
+                return true;
+            }
             data = null;
-            if (!HasSave) return false;
+            return false;
+        }
+
+        private bool TryLoadFile(string path, out SaveData data)
+        {
+            data = null;
+            if (!File.Exists(path)) return false;
             try
             {
-                string json = File.ReadAllText(SavePath);
+                string json = File.ReadAllText(path);
                 data = JsonUtility.FromJson<SaveData>(json);
                 if (data == null) return false;
                 if (!SaveMigrator.TryMigrate(data, out var migrateErrors))

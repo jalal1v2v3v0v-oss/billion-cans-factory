@@ -22,6 +22,8 @@ namespace BillionCansFactory.Core
         // Additive (batch 3): music on/off, PlayerPrefs only — the game
         // save format is unchanged, so LoadFrom/WriteTo do not carry it.
         public static bool MusicEnabled = true;
+        // Batch A: frame-rate cap option (30/60), PlayerPrefs only.
+        public static int TargetFps = 60;
         public static float MasterVolume = 1f;
         public static int QualityLevel = 1; // 0 Low, 1 Medium, 2 High
         public static int Language = 1; // 0 English, 1 Arabic (default: the player's language)
@@ -42,6 +44,14 @@ namespace BillionCansFactory.Core
 
         private const string Prefix = "bcf_settings_";
 
+        /// <summary>Apply the 30/60 FPS option (Batch A). Low quality
+        /// still caps at 30 via QualityManager.ApplyLevel.</summary>
+        public static void ApplyFps()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = TargetFps == 30 ? 30 : 60;
+        }
+
         public static void LoadFromPlayerPrefs()
         {
             TouchSensitivity = PlayerPrefs.GetFloat(Prefix + "touchSensitivity", 1f);
@@ -50,6 +60,7 @@ namespace BillionCansFactory.Core
             CameraShakeEnabled = PlayerPrefs.GetInt(Prefix + "cameraShake", 1) == 1;
             Muted = PlayerPrefs.GetInt(Prefix + "muted", 0) == 1;
             MusicEnabled = PlayerPrefs.GetInt(Prefix + "music", 1) == 1;
+            TargetFps = PlayerPrefs.GetInt(Prefix + "targetFps", 60) == 30 ? 30 : 60;
             MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", 1f);
             QualityLevel = PlayerPrefs.GetInt(Prefix + "quality", 1);
             Language = PlayerPrefs.GetInt(Prefix + "language", 1);
@@ -63,6 +74,7 @@ namespace BillionCansFactory.Core
             PlayerPrefs.SetInt(Prefix + "cameraShake", CameraShakeEnabled ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "muted", Muted ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "music", MusicEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "targetFps", TargetFps);
             PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
             PlayerPrefs.SetInt(Prefix + "quality", QualityLevel);
             PlayerPrefs.SetInt(Prefix + "language", Language);

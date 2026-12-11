@@ -65,6 +65,8 @@ namespace BillionCansFactory.Workers
         private Transform _legLeft;
         private Transform _legRight;
         private GameObject _carryStack;
+        private GameObject _auraIcon; // Batch A motivation aura marker
+        private bool _auraActive;
         private float _walkPhase;
         private float _armPose; // 0 = swinging, 1 = holding the stack
 
@@ -125,6 +127,9 @@ namespace BillionCansFactory.Workers
         {
             float dt = Time.deltaTime;
             bool moving = false;
+            _auraActive = GameStats.HasPlayerPosition &&
+                Vector3.Distance(transform.position,
+                    GameStats.PlayerPosition) <= 6f;
 
             switch (_state)
             {
@@ -243,11 +248,17 @@ namespace BillionCansFactory.Workers
             float distance = to.magnitude;
             if (distance <= ArriveDistance) return false;
 
+            // Batch A motivation aura: +25% speed within 6 m of the
+            // player, with a gold marker over the head.
+            _auraActive = GameStats.HasPlayerPosition &&
+                Vector3.Distance(transform.position,
+                    GameStats.PlayerPosition) <= 6f;
+            float aura = _auraActive ? 1.25f : 1f;
             Vector3 step = to / distance *
-                Mathf.Min(distance, BaseSpeed * _speedMultiplier * dt);
+                Mathf.Min(distance, BaseSpeed * _speedMultiplier * aura * dt);
             transform.position += step;
             FaceTowards(transform.position + to, dt);
-            _walkPhase += dt * 9f * _speedMultiplier;
+            _walkPhase += dt * 9f * _speedMultiplier * aura;
             return true;
         }
 
@@ -283,6 +294,11 @@ namespace BillionCansFactory.Workers
                 _legRight.localRotation = Quaternion.Euler(swing * 0.8f, 0f, 0f);
             if (_carryStack != null && _carryStack.activeSelf != (_carriedCount > 0))
                 _carryStack.SetActive(_carriedCount > 0);
+            if (_auraIcon != null && _auraIcon.activeSelf != _auraActive)
+                _auraIcon.SetActive(_auraActive);
+            if (_auraIcon != null && _auraActive)
+                _auraIcon.transform.localPosition = new Vector3(0f,
+                    2.25f + Mathf.Sin(Time.time * 3f) * 0.06f, 0f);
         }
 
         // ---------- Visual (primitives, collider-free) ----------
@@ -347,6 +363,18 @@ namespace BillionCansFactory.Workers
                 new Vector3(0.17f, 0.12f, 0.17f),
                 new Color(0.2f, 0.45f, 0.8f), _carryStack.transform);
             _carryStack.SetActive(false);
+            BuildAuraIcon();
+        }
+
+        private void BuildAuraIcon()
+        {
+            _auraIcon = new GameObject("AuraIcon");
+            _auraIcon.transform.SetParent(_body, false);
+            _auraIcon.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+            Part(PrimitiveType.Sphere, Vector3.zero,
+                new Vector3(0.2f, 0.2f, 0.2f),
+                new Color(1f, 0.8f, 0.2f), _auraIcon.transform);
+            _auraIcon.SetActive(false);
         }
 
         private static Transform LimbPivot(Transform parent, Vector3 position)

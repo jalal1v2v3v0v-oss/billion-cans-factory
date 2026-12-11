@@ -38,6 +38,7 @@ namespace BillionCansFactory.UI
 
         /// <summary>Set by GameplayBootstrap: opens/closes the settings panel.</summary>
         public System.Action OnSettingsButtonPressed;
+        public System.Action OnStatsButtonPressed; // Batch A
 
         private PlayerInputReader _inputReader;
         private Wallet _wallet;
@@ -55,6 +56,8 @@ namespace BillionCansFactory.UI
         private Text _pauseTextComponent;
         private Text _setText;
         private Text _shopText;
+        private Text _statsText;
+        private Text _goldenText;
         private Text _moveLabel;
         private Text _useLabel;
         private Text _jumpLabel;
@@ -133,6 +136,15 @@ namespace BillionCansFactory.UI
             float dt = Time.unscaledDeltaTime;
             UpdateContextual(dt);
 
+            if (_goldenText != null)
+            {
+                bool golden = GameStats.GoldenActive;
+                if (_goldenText.gameObject.activeSelf != golden)
+                    _goldenText.gameObject.SetActive(golden);
+                if (golden)
+                    _goldenText.text = Strings.GoldenTimer(
+                        Mathf.CeilToInt(GameStats.GoldenRemaining));
+            }
             _machinePollTimer += dt;
             if (_machinePollTimer < 0.25f) return;
             _machinePollTimer = 0f;
@@ -188,6 +200,7 @@ namespace BillionCansFactory.UI
             if (_pauseLabel != null) _pauseLabel.text = _paused ? Strings.Resume : Strings.Pause;
             if (_setText != null) _setText.text = Strings.Set;
             if (_shopText != null) _shopText.text = Strings.Shop;
+            if (_statsText != null) _statsText.text = Strings.Stats;
             if (_moveLabel != null) _moveLabel.text = Strings.MoveLabel;
             if (_jumpLabel != null) _jumpLabel.text = Strings.Jump;
             if (_dropLabel != null) _dropLabel.text = Strings.Drop;
@@ -530,6 +543,12 @@ namespace BillionCansFactory.UI
             _goalText.color = UiStyle.TextSoft;
             _machineText = Label(root, "MachineText", 23, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -124f));
+            // Batch A golden-can countdown (hidden unless boost active).
+            _goldenText = Label(root, "GoldenText", 27, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -158f));
+            _goldenText.color = new Color(1f, 0.82f, 0.25f, 1f);
+            _goldenText.fontStyle = FontStyle.Bold;
+            _goldenText.gameObject.SetActive(false);
 
             // Centre toast on a translucent pill. (The old prompt pill
             // is gone: the prompt merged into the contextual USE button.)
@@ -606,22 +625,28 @@ namespace BillionCansFactory.UI
             _runBadge = WrapContext(badgeGO, badgeRect, null);
 
             // Settings button (top-right, left of shop).
+            var statsGO = ActionButton(root, "StatsButton", "Stats", new Vector2(1f, 1f),
+                new Vector2(112f, 70f), new Vector2(-452f, -45f),
+                new Color(0.2f, 0.35f, 0.45f, 0.9f),
+                () => { AudioManager.PlayClick(); OnStatsButtonPressed?.Invoke(); });
+            _statsText = statsGO.GetComponentInChildren<Text>();
+
             var setGO = ActionButton(root, "SettingsButton", "Set", new Vector2(1f, 1f),
-                new Vector2(130f, 70f), new Vector2(-375f, -45f),
+                new Vector2(112f, 70f), new Vector2(-332f, -45f),
                 new Color(0.25f, 0.25f, 0.28f, 0.9f),
                 () => { AudioManager.PlayClick(); OnSettingsButtonPressed?.Invoke(); });
             _setText = setGO.GetComponentInChildren<Text>();
 
             // Shop button (top-right, left of pause).
             var shopGO = ActionButton(root, "ShopButton", "Shop", new Vector2(1f, 1f),
-                new Vector2(130f, 70f), new Vector2(-230f, -45f),
+                new Vector2(112f, 70f), new Vector2(-212f, -45f),
                 new Color(0.6f, 0.45f, 0.1f, 0.9f),
                 () => { AudioManager.PlayClick(); OnShopButtonPressed?.Invoke(); });
             _shopText = shopGO.GetComponentInChildren<Text>();
 
             // Pause button (top-right).
             var pause = ActionButton(root, "PauseButton", "Pause", new Vector2(1f, 1f),
-                new Vector2(130f, 70f), new Vector2(-85f, -45f),
+                new Vector2(112f, 70f), new Vector2(-92f, -45f),
                 new Color(0.25f, 0.25f, 0.28f, 0.9f), TogglePause);
             _pauseLabel = pause.GetComponentInChildren<Text>();
         }

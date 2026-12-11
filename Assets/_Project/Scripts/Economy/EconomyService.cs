@@ -1,4 +1,5 @@
 using BillionCansFactory.Cans;
+using BillionCansFactory.Core;
 using BillionCansFactory.Factory;
 
 namespace BillionCansFactory.Economy
@@ -47,7 +48,9 @@ namespace BillionCansFactory.Economy
             // least 1 coin. Before, a dirty glass/plastic/mixed can
             // floored to 0 and stayed in the bag forever ("needs
             // sorting first") — pure friction in the early game.
-            long price = (long)(basePrice * UnityEngine.Mathf.Clamp01(quality) * SellPriceMultiplier);
+            // Batch A: golden-can boost doubles sell prices for 30s.
+            long price = (long)(basePrice * UnityEngine.Mathf.Clamp01(quality)
+                * SellPriceMultiplier * GameStats.EarningsMultiplier);
             return System.Math.Max(1, price);
         }
 

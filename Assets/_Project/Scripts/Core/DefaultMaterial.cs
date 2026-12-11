@@ -30,6 +30,7 @@ namespace BillionCansFactory.Core
     {
         private static Material _template;
         private static Material _particleTemplate;
+        private static Material _textTemplate;
         private static bool _loaded;
         private static readonly Dictionary<Color, Material> SharedCache =
             new Dictionary<Color, Material>();
@@ -42,6 +43,7 @@ namespace BillionCansFactory.Core
             _loaded = true;
             _template = Resources.Load<Material>("BCFDefault");
             _particleTemplate = Resources.Load<Material>("BCFParticles");
+            _textTemplate = Resources.Load<Material>("BCFText");
         }
 
         /// <summary>A fresh Standard-shader material tinted to colour.</summary>
@@ -144,6 +146,33 @@ namespace BillionCansFactory.Core
                 || material.shader.name == "Hidden/InternalErrorShader")
                 return null;
             material.color = color;
+            return material;
+        }
+
+        /// <summary>
+        /// Material for 3D sign TextMeshes (Batch A fix). The built-in
+        /// font material uses "GUI/Text Shader", whose depth test is
+        /// Always — sign text rendered ON TOP of walls and objects
+        /// (user complaint: texts float over everything, not fixed in
+        /// place). This clones the pinned Unlit/Transparent template
+        /// (BCFText, created by CIAndroidBuild like BCFDefault) which
+        /// depth-tests normally, so signs are occluded like real
+        /// mounted boards. Falls back to a cloned font material with
+        /// the render queue forced into the transparent range.
+        /// </summary>
+        public static Material Text(Font font, Color color)
+        {
+            Load();
+            Material material = _textTemplate != null
+                ? new Material(_textTemplate)
+                : CreateFallback("Unlit/Transparent");
+            if (material == null && font != null && font.material != null)
+                material = new Material(font.material);
+            if (material == null) return null;
+            if (font != null && font.material != null)
+                material.mainTexture = font.material.mainTexture;
+            material.color = color;
+            material.renderQueue = 3000;
             return material;
         }
 

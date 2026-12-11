@@ -79,8 +79,14 @@ namespace BillionCansFactory.Editor
             EnsureMaterialAsset("Assets/_Project/Resources/BCFDefault.mat", "Standard");
             EnsureMaterialAsset("Assets/_Project/Resources/BCFParticles.mat",
                 "Particles/Standard Unlit");
+            // Batch A: depth-tested material for 3D sign text (the
+            // built-in font shader ignores depth — signs showed
+            // through walls).
+            EnsureMaterialAsset("Assets/_Project/Resources/BCFText.mat",
+                "Unlit/Transparent");
             EnsureAlwaysIncludedShader("Standard");
             EnsureAlwaysIncludedShader("Particles/Standard Unlit");
+            EnsureAlwaysIncludedShader("Unlit/Transparent");
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
         }

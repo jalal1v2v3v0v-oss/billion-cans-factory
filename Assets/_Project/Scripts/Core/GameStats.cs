@@ -1,0 +1,41 @@
+using UnityEngine;
+
+namespace BillionCansFactory.Core
+{
+    /// <summary>
+    /// Batch A lifetime statistics + golden-can boost state.
+    /// Counters persist additively in SaveData (totalEarned,
+    /// totalCollected, playtimeSeconds); old saves load as 0.
+    /// The golden boost is session-only: while active, sell prices
+    /// double (EconomyService reads EarningsMultiplier).
+    /// PlayerPosition is fed every frame by BatchAExtras so workers
+    /// can apply the motivation aura without a scene search.
+    /// </summary>
+    public static class GameStats
+    {
+        public static long TotalEarned;
+        public static long TotalCollected;
+        public static double PlaytimeSeconds;
+
+        public static Vector3 PlayerPosition;
+        public static bool HasPlayerPosition;
+
+        private static float _goldenUntil = -1f;
+
+        public static bool GoldenActive => Time.time < _goldenUntil;
+        public static float GoldenRemaining =>
+            Mathf.Max(0f, _goldenUntil - Time.time);
+        public static float EarningsMultiplier => GoldenActive ? 2f : 1f;
+
+        public static void ActivateGolden(float seconds) =>
+            _goldenUntil = Time.time + seconds;
+
+        public static void Restore(long totalEarned, long totalCollected,
+            double playtimeSeconds)
+        {
+            TotalEarned = System.Math.Max(0, totalEarned);
+            TotalCollected = System.Math.Max(0, totalCollected);
+            PlaytimeSeconds = System.Math.Max(0.0, playtimeSeconds);
+        }
+    }
+}

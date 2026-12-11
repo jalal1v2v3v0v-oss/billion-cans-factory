@@ -60,14 +60,14 @@ namespace BillionCansFactory.Core
                     QualitySettings.shadows = ShadowQuality.HardOnly;
                     QualitySettings.pixelLightCount = 1;
                     QualitySettings.antiAliasing = 2;
-                    Application.targetFrameRate = 60;
+                    Application.targetFrameRate = GameSettings.TargetFps == 30 ? 30 : 60;
                     break;
                 default:
                     QualitySettings.SetQualityLevel(4, true);
                     QualitySettings.shadows = ShadowQuality.All;
                     QualitySettings.pixelLightCount = 2;
                     QualitySettings.antiAliasing = 4;
-                    Application.targetFrameRate = 60;
+                    Application.targetFrameRate = GameSettings.TargetFps == 30 ? 30 : 60;
                     break;
             }
             if (Instance != null) Instance._currentLevel = level;

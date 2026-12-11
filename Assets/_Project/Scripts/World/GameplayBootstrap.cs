@@ -51,6 +51,7 @@ namespace BillionCansFactory.World
         private UpgradeApplier _applier;
         private ShopPanel _shopPanel;
         private SettingsPanel _settingsPanel;
+        private StatsPanel _statsPanel;
         private ZoneGate _southGate;
         private ZoneGate _eastGate;
         private ZoneGate _westGate;
@@ -70,6 +71,7 @@ namespace BillionCansFactory.World
         private void Awake()
         {
             GameSettings.LoadFromPlayerPrefs();
+            GameSettings.ApplyFps();
             EnsureServices();
         }
 
@@ -93,6 +95,7 @@ namespace BillionCansFactory.World
             BuildShop();
             BuildQuality();
             BuildSettingsPanel();
+            BuildStatsPanel();
             BuildSouthYard();
             BuildEastYard();
             BuildWestYard();
@@ -145,6 +148,15 @@ namespace BillionCansFactory.World
         {
             var qualityGO = new GameObject("QualityManager");
             qualityGO.AddComponent<QualityManager>();
+        }
+
+        private void BuildStatsPanel()
+        {
+            var statsGO = new GameObject("StatsPanel");
+            _statsPanel = statsGO.AddComponent<StatsPanel>();
+            _statsPanel.OnVisibilityChanged = open => _controller?.SetMovementEnabled(!open);
+            if (_hud != null)
+                _hud.OnStatsButtonPressed = () => _statsPanel.Toggle();
         }
 
         private void BuildSettingsPanel()
@@ -279,8 +291,8 @@ namespace BillionCansFactory.World
                 p + new Vector3(0f, 2.62f, 1.32f), new Vector3(3.1f, 0.34f, 0.08f),
                 cream, new Vector3(7f, 0f, 0f));
             // Sign board behind the SELL text + two stubs to the canopy.
-            CreateBox("KioskSignBoard", p + new Vector3(0f, 3.05f, -0.12f),
-                new Vector3(1.9f, 0.75f, 0.08f), new Color(0.08f, 0.12f, 0.09f),
+            CreateBox("KioskSignBoard", p + new Vector3(0f, 2.95f, -0.12f),
+                new Vector3(1.5f, 0.62f, 0.08f), new Color(0.08f, 0.12f, 0.09f),
                 removeCollider: true);
             // Crates + barrel cluster beside the booth.
             CreateBox("KioskCrate1", p + new Vector3(1.9f, 0.4f, 0.6f),
@@ -380,7 +392,7 @@ namespace BillionCansFactory.World
             AddSign("FactorySign", "BILLION CANS FACTORY",
                 new Vector3(7f, 4.1f, -12.15f), 96, Color.yellow);
             // Kiosk sign (board + booth are in BuildKiosk).
-            AddSign("KioskSign", "SELL", new Vector3(6f, 3.05f, -4f), 72, Color.green);
+            AddSign("KioskSign", "SELL", new Vector3(6f, 2.95f, -3.86f), 52, Color.green);
         }
 
         /// <summary>Looping grey smoke from the chimney (particles only,
@@ -455,12 +467,24 @@ namespace BillionCansFactory.World
             }
         }
 
-        /// <summary>3D sign text (legacy TextMesh, built-in font, no assets).</summary>
+        /// <summary>
+        /// 3D sign text (legacy TextMesh, built-in font, no assets).
+        /// Batch A fix (user: sign texts floated over everything):
+        /// the built-in font material ignores depth, so text showed
+        /// through walls. The renderer now uses DefaultMaterial.Text
+        /// (depth-tested Unlit/Transparent clone), and a backing
+        /// board is mounted just behind the text so it reads as a
+        /// fixed sign, sized approximately to the text.
+        /// </summary>
         private static void AddSign(string name, string text, Vector3 position, int fontSize, Color color,
             float yawDegrees = 180f)
         {
             var go = new GameObject(name);
             go.transform.position = position;
+            // Build #11 proved the legacy TextMesh reads mirrored from
+            // the player side (its readable face points -Z). Turn it
+            // 180° around Y so the text reads correctly from the front.
+            go.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
             var tm = go.AddComponent<TextMesh>();
             tm.text = text;
             tm.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -469,10 +493,33 @@ namespace BillionCansFactory.World
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             tm.color = color;
-            // Build #11 proved the legacy TextMesh reads mirrored from
-            // the player side (its readable face points -Z). Turn it
-            // 180° around Y so the text reads correctly from the front.
-            go.transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                var mat = DefaultMaterial.Text(tm.font, color);
+                if (mat != null) renderer.material = mat;
+                renderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // Backing board behind the text (local +Z is behind the
+            // readable face after the 180 yaw), contrast-picked.
+            float width = Mathf.Max(0.8f, text.Length * fontSize * 0.0062f);
+            float height = Mathf.Max(0.4f, fontSize * 0.011f);
+            float luminance = 0.299f * color.r + 0.587f * color.g +
+                0.114f * color.b;
+            var boardColor = luminance < 0.35f
+                ? new Color(0.85f, 0.7f, 0.2f)
+                : new Color(0.08f, 0.1f, 0.13f);
+            var board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            board.name = name + "Board";
+            board.transform.SetParent(go.transform, false);
+            board.transform.localPosition = new Vector3(0f, 0f, 0.07f);
+            board.transform.localScale = new Vector3(width, height, 0.06f);
+            var boardCollider = board.GetComponent<Collider>();
+            if (boardCollider != null) Destroy(boardCollider);
+            var boardRenderer = board.GetComponent<MeshRenderer>();
+            if (boardRenderer != null)
+                boardRenderer.material = DefaultMaterial.Shared(boardColor);
         }
 
         private void BuildRoad()
@@ -971,6 +1018,16 @@ namespace BillionCansFactory.World
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             tm.color = color;
+            // Batch A: depth-tested text material (see AddSign) so
+            // poster text is occluded by objects in front of it.
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                var mat = DefaultMaterial.Text(tm.font, color);
+                if (mat != null) renderer.material = mat;
+                renderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
 
         private static void CreateLamp(Vector3 position)
@@ -1639,6 +1696,14 @@ namespace BillionCansFactory.World
             extrasGO.AddComponent<Round3Extras>();
             var arrowGO = new GameObject("MissionArrow");
             var arrow = arrowGO.AddComponent<MissionArrow>();
+            var batchAGO = new GameObject("BatchAExtras");
+            batchAGO.AddComponent<BatchAExtras>().Init(_playerTransform,
+                new[]
+                {
+                    pilePosition, new Vector3(10f, 0f, 8f),
+                    new Vector3(11f, 0f, 0.5f), new Vector3(-13f, 0f, 7f),
+                },
+                new[] { "", "south_yard", "east_yard", "west_yard" });
             arrow.Init(_playerTransform, pilePosition, kioskPosition,
                 new Vector3(-2f, 0f, -10f),
                 new Vector3(10f, 0f, 4f),
@@ -1697,6 +1762,9 @@ namespace BillionCansFactory.World
                     : new List<string>(),
                 activeMissionId = missions?.ActiveMission?.missionId ?? string.Empty,
                 workerCarriedCans = _workers != null ? _workers.CarriedCount : 0,
+                totalEarned = GameStats.TotalEarned,
+                totalCollected = GameStats.TotalCollected,
+                playtimeSeconds = GameStats.PlaytimeSeconds,
             };
 
             // JsonUtility skips Dictionary fields: mirror upgrade
@@ -1822,6 +1890,8 @@ namespace BillionCansFactory.World
             _camera?.SetInvertY(GameSettings.InvertY);
             AudioManager.ApplyMute();
             QualityManager.ApplyLevel(GameSettings.QualityLevel);
+            GameStats.Restore(data.totalEarned, data.totalCollected,
+                data.playtimeSeconds);
 
             ServiceRegistry.Get<Wallet>()?.Restore(data.balance);
             var counterService = ServiceRegistry.Get<CanCounterService>();

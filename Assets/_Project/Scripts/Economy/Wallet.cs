@@ -24,6 +24,7 @@ namespace BillionCansFactory.Economy
         {
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
             Balance = checked(Balance + amount);
+            GameStats.TotalEarned += amount; // Batch A lifetime stat
             Notify();
         }
 

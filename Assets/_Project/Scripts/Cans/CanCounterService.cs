@@ -40,6 +40,7 @@ namespace BillionCansFactory.Cans
             if (quantity <= 0) return;
             Remaining -= quantity;
             Collected += quantity;
+            GameStats.TotalCollected += quantity; // Batch A lifetime stat
             InTransit += quantity;
             Notify();
         }
@@ -98,7 +99,8 @@ namespace BillionCansFactory.Cans
             if (value < 1_000) return value.ToString();
             if (value < 1_000_000) return (value / 1_000d).ToString("0.0") + "K";
             if (value < 1_000_000_000) return (value / 1_000_000d).ToString("0.0") + "M";
-            return (value / 1_000_000_000d).ToString("0.0") + "B";
+            if (value < 1_000_000_000_000) return (value / 1_000_000_000d).ToString("0.0") + "B";
+            return (value / 1_000_000_000_000d).ToString("0.0") + "T";
         }
 
         /// <summary>Restore counters from a save file (validated by SaveValidator first).</summary>

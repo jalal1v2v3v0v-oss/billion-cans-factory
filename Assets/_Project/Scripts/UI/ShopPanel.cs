@@ -69,7 +69,7 @@ namespace BillionCansFactory.UI
             if (_titleText != null) _titleText.text = Strings.ShopTitle;
             foreach (var row in _rows)
             {
-                if (row.NameText != null) row.NameText.text = Strings.UpgradeName(row.Definition.upgradeId);
+                if (row.NameText != null) row.NameText.text = Strings.UpgradeNameDisplay(row.Definition.upgradeId);
                 if (row.EffectText != null) row.EffectText.text = Strings.UpgradeEffect(row.Definition);
                 if (row.BuyText != null) row.BuyText.text = Strings.Buy;
             }
@@ -180,6 +180,7 @@ namespace BillionCansFactory.UI
             rootRect.offsetMax = Vector2.zero;
             var dim = _root.AddComponent<Image>();
             dim.color = new Color(0f, 0f, 0f, 0.6f);
+            _root.AddComponent<SafeAreaFitter>(); // Batch A safe area
 
             // Panel.
             var panel = new GameObject("Panel");
@@ -260,7 +261,7 @@ namespace BillionCansFactory.UI
             var row = new Row { Definition = def };
             var name = Label(rowGO.transform, "Name", 28, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f));
-            name.text = Strings.UpgradeName(def.upgradeId);
+            name.text = Strings.UpgradeNameDisplay(def.upgradeId);
             row.NameText = name;
             var effect = Label(rowGO.transform, "Effect", 22, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(300f, 0f));

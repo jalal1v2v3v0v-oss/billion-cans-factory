@@ -33,6 +33,7 @@ namespace BillionCansFactory.Core
         {
             DontDestroyOnLoad(gameObject);
             GameSettings.LoadFromPlayerPrefs();
+            GameSettings.ApplyFps();
             RegisterServices();
             EnsureEventSystem();
             SetState(GameState.Boot);

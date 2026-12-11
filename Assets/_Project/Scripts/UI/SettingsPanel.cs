@@ -32,6 +32,7 @@ namespace BillionCansFactory.UI
         private Text _titleText;
         private Text _languageText;
         private readonly Text[] _qualityButtonTexts = new Text[3];
+        private Button[] _fpsButtons = new Button[2];
         private readonly Dictionary<Text, string> _labelKeys = new Dictionary<Text, string>();
         private int _rowIndex;
 
@@ -86,6 +87,7 @@ namespace BillionCansFactory.UI
             "Mute all sound" => Strings.MuteAllSound,
             "Music" => Strings.Music,
             "Quality" => Strings.Quality,
+            "Frame rate" => Strings.FrameRate,
             _ => englishKey,
         };
 
@@ -113,6 +115,7 @@ namespace BillionCansFactory.UI
             if (_volumeValue != null)
                 _volumeValue.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
             RefreshQualityButtons();
+            RefreshFpsButtons();
         }
 
         private void RefreshQualityButtons()
@@ -126,6 +129,30 @@ namespace BillionCansFactory.UI
                     ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
                     : new Color(0.25f, 0.25f, 0.28f, 0.95f));
             }
+        }
+
+        private void RefreshFpsButtons()
+        {
+            int[] values = { 30, 60 };
+            for (int i = 0; i < _fpsButtons.Length; i++)
+            {
+                var button = _fpsButtons[i];
+                if (button == null) continue;
+                bool selected = values[i] == GameSettings.TargetFps;
+                UiStyle.SetButtonColor(button.gameObject, selected
+                    ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
+                    : new Color(0.25f, 0.25f, 0.28f, 0.95f));
+            }
+        }
+
+        private void ApplyFps(int fps)
+        {
+            GameSettings.TargetFps = fps;
+            GameSettings.ApplyFps();
+            if (GameSettings.QualityLevel == 0)
+                Application.targetFrameRate = 30;
+            RefreshFpsButtons();
+            GameSettings.SaveToPlayerPrefs();
         }
 
         private void ApplySensitivity(float value)
@@ -180,6 +207,7 @@ namespace BillionCansFactory.UI
             rootRect.offsetMax = Vector2.zero;
             var dim = _root.AddComponent<Image>();
             dim.color = new Color(0f, 0f, 0f, 0.6f);
+            _root.AddComponent<SafeAreaFitter>(); // Batch A safe area
 
             var panel = new GameObject("Panel");
             panel.transform.SetParent(_root.transform, false);
@@ -212,16 +240,16 @@ namespace BillionCansFactory.UI
                 () => GameSettings.SetLanguage(GameSettings.IsArabic ? 0 : 1));
             _languageText = langButton.GetComponentInChildren<Text>();
 
-            // Rows compressed to 62px steps so the music toggle fits:
-            // last row (quality) centre -544, buttons end at -572 of 600.
+            // Rows at 54px steps (Batch A added the frame-rate row):
+            // last row centre -536, buttons end at -564 of 600.
             _rowIndex = 0;
-            float y = -110f;
+            float y = -104f;
             _sensitivityValue = SliderRow(panel.transform, "Touch Sensitivity", y,
                 0.1f, 5f, GameSettings.TouchSensitivity, ApplySensitivity);
-            y -= 62f;
+            y -= 54f;
             _volumeValue = SliderRow(panel.transform, "Volume", y,
                 0f, 1f, GameSettings.MasterVolume, ApplyVolume);
-            y -= 62f;
+            y -= 54f;
             ToggleRow(panel.transform, "Invert camera Y", y, GameSettings.InvertY, value =>
             {
                 GameSettings.InvertY = value;
@@ -229,34 +257,36 @@ namespace BillionCansFactory.UI
                 if (camera != null) camera.SetInvertY(value);
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 62f;
+            y -= 54f;
             ToggleRow(panel.transform, "Haptics", y, GameSettings.HapticsEnabled, value =>
             {
                 GameSettings.HapticsEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 62f;
+            y -= 54f;
             ToggleRow(panel.transform, "Camera shake", y, GameSettings.CameraShakeEnabled, value =>
             {
                 GameSettings.CameraShakeEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 62f;
+            y -= 54f;
             ToggleRow(panel.transform, "Mute all sound", y, GameSettings.Muted, value =>
             {
                 GameSettings.Muted = value;
                 AudioManager.ApplyMute();
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 62f;
+            y -= 54f;
             ToggleRow(panel.transform, "Music", y, GameSettings.MusicEnabled, value =>
             {
                 GameSettings.MusicEnabled = value;
                 AudioManager.ApplyMute();
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 62f;
+            y -= 54f;
             QualityRow(panel.transform, y);
+            y -= 54f;
+            FpsRow(panel.transform, y);
 
             _root.SetActive(false);
         }
@@ -393,6 +423,28 @@ namespace BillionCansFactory.UI
                 _qualityButtonTexts[i] = button.GetComponentInChildren<Text>();
             }
             RefreshQualityButtons();
+        }
+
+        private void FpsRow(Transform panel, float y)
+        {
+            RowBackground(panel, y);
+            var label = Label(panel.transform, "FrameRate", 26, TextAnchor.MiddleLeft,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
+            label.text = Strings.FrameRate;
+            _labelKeys[label] = "Frame rate";
+            int[] values = { 30, 60 };
+            for (int i = 0; i < values.Length; i++)
+            {
+                int fps = values[i];
+                var button = ActionButton(panel.transform, "Fps" + fps,
+                    fps + " FPS", new Vector2(0.5f, 1f),
+                    new Vector2(150f, 50f),
+                    new Vector2(-90f + i * 170f, y),
+                    new Color(0.25f, 0.25f, 0.28f, 0.95f),
+                    () => ApplyFps(fps));
+                _fpsButtons[i] = button.GetComponent<Button>();
+            }
+            RefreshFpsButtons();
         }
 
         private Text Label(Transform parent, string name, int fontSize, TextAnchor align,

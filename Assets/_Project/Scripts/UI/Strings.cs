@@ -30,7 +30,10 @@ namespace BillionCansFactory.UI
         public static string LanguageName => T("English", "العربية");
 
         // ---------- HUD ----------
-        public static string Coins(long n) => Arabic ? ArabicText.Display($"{n} عملة", true) : $"{n} coins";
+        // Batch A: K/M/B/T display formatting (values stay int64).
+        public static string Num(long n) => Cans.CanCounterService.FormatShort(n);
+        public static string Coins(long n) => Arabic
+            ? ArabicText.Display($"{Num(n)} عملة", true) : $"{Num(n)} coins";
         public static string Bag(long carried, long capacity) =>
             T($"Bag: {carried}/{capacity}", $"الحقيبة: {carried}/{capacity}");
         public static string Goal(string processed, string total, float pct) =>
@@ -158,7 +161,8 @@ namespace BillionCansFactory.UI
         public static string ShopTitle => T("Shop — Upgrades", "المتجر — الترقيات");
         public static string Buy => T("Buy", "شراء");
         public static string Level(int level, int max) => T($"Lv {level}/{max}", $"مستوى {level}/{max}");
-        public static string Cost(long cost) => Arabic ? ArabicText.Display($"{cost} عملة", true) : $"{cost} coins";
+        public static string Cost(long cost) => Arabic
+            ? ArabicText.Display($"{Num(cost)} عملة", true) : $"{Num(cost)} coins";
         public static string Max => T("MAX", "الأقصى");
 
         /// <summary>Upgrade display name in LOGICAL order (shaping happens once, at display).</summary>
@@ -176,6 +180,13 @@ namespace BillionCansFactory.UI
             "cart" => Arabic ? "عربة يد" : "Push Cart",
             _ => upgradeId,
         };
+
+        /// <summary>Upgrade name shaped for direct display (Batch A fix:
+        /// shop rows assigned the LOGICAL name unshaped, so Arabic
+        /// rendered reversed/disconnected).</summary>
+        public static string UpgradeNameDisplay(string upgradeId) =>
+            Arabic ? ArabicText.Display(UpgradeName(upgradeId), true)
+                   : UpgradeName(upgradeId);
 
         public static string UpgradeEffect(UpgradeDefinition def) => def.kind switch
         {
@@ -216,6 +227,32 @@ namespace BillionCansFactory.UI
         public static string QualityMedium => T("Medium", "متوسطة");
         public static string QualityHigh => T("High", "عالية");
         public static string Language => T("Language", "اللغة");
+        public static string FrameRate => T("Frame rate", "معدل الإطارات");
+
+        // ---------- Batch A: stats + golden can ----------
+        public static string Stats => T("Stats", "إحصائيات");
+        public static string StatsTitle => T("Statistics", "الإحصائيات");
+        public static string StatCollected(long n) =>
+            T($"Cans collected: {Num(n)}", $"علب جُمعت: {Num(n)}");
+        public static string StatProcessed(long n) =>
+            T($"Cans processed: {Num(n)}", $"علب عولجت: {Num(n)}");
+        public static string StatEarned(long n) =>
+            T($"Coins earned: {Num(n)}", $"عملات رُبحت: {Num(n)}");
+        public static string StatBalance(long n) =>
+            T($"Coins now: {Num(n)}", $"العملات الآن: {Num(n)}");
+        public static string StatWorkers(int n) =>
+            T($"Workers: {n}", $"العمال: {n}");
+        public static string StatPlaytime(string hms) =>
+            T($"Play time: {hms}", $"وقت اللعب: {hms}");
+        public static string StatGoal(string pct) =>
+            T($"Billion goal: {pct}%", $"هدف المليار: {pct}%");
+        public static string GoldenCanAppeared =>
+            T("A golden can appeared on a pile!", "ظهرت علبة ذهبية فوق كومة!");
+        public static string GoldenCanCollected =>
+            T("Golden can! Sell prices x2 for 30 seconds!",
+                "علبة ذهبية! أسعار البيع ×2 لمدة 30 ثانية!");
+        public static string GoldenTimer(int seconds) =>
+            T($"x2 prices: {seconds}s", $"الأسعار ×2: {seconds} ث");
 
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>

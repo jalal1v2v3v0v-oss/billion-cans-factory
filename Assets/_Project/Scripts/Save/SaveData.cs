@@ -31,6 +31,11 @@ namespace BillionCansFactory.Save
         // field with a safe default — old saves load as 0.
         public long workerCarriedCans;
 
+        // Batch A lifetime statistics (additive; old saves load 0).
+        public long totalEarned;
+        public long totalCollected;
+        public double playtimeSeconds;
+
         // Player
         public float[] playerPosition = new float[3];
         public List<SaveCanEntry> carriedCans = new List<SaveCanEntry>();
