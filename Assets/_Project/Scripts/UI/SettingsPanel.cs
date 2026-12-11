@@ -33,6 +33,25 @@ namespace BillionCansFactory.UI
         private Text _languageText;
         private readonly Text[] _qualityButtonTexts = new Text[3];
         private readonly Dictionary<Text, string> _labelKeys = new Dictionary<Text, string>();
+        private int _rowIndex;
+
+        /// <summary>Alternating row tint + hairline separator behind a row.</summary>
+        private void RowBackground(Transform panel, float y)
+        {
+            var bg = UiStyle.Panel(panel, "RowBg" + _rowIndex,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, y),
+                new Vector2(0f, 56f), _rowIndex % 2 == 0
+                    ? new Color(1f, 1f, 1f, 0.07f)
+                    : new Color(1f, 1f, 1f, 0.02f));
+            bg.offsetMin = new Vector2(12f, y - 28f);
+            bg.offsetMax = new Vector2(-12f, y + 28f);
+            var separator = UiStyle.Panel(panel, "RowSep" + _rowIndex,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
+                new Color(1f, 1f, 1f, 0.12f));
+            separator.offsetMin = new Vector2(24f, y - 29f);
+            separator.offsetMax = new Vector2(-24f, y - 27f);
+            _rowIndex++;
+        }
 
         private void Awake()
         {
@@ -65,6 +84,7 @@ namespace BillionCansFactory.UI
             "Haptics" => Strings.Haptics,
             "Camera shake" => Strings.CameraShake,
             "Mute all sound" => Strings.MuteAllSound,
+            "Music" => Strings.Music,
             "Quality" => Strings.Quality,
             _ => englishKey,
         };
@@ -101,12 +121,10 @@ namespace BillionCansFactory.UI
             {
                 var button = _qualityButtons[i];
                 if (button == null) continue;
-                var image = button.GetComponent<Image>();
-                if (image == null) continue;
                 bool selected = i == GameSettings.QualityLevel;
-                image.color = selected
+                UiStyle.SetButtonColor(button.gameObject, selected
                     ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
-                    : new Color(0.25f, 0.25f, 0.28f, 0.95f);
+                    : new Color(0.25f, 0.25f, 0.28f, 0.95f));
             }
         }
 
@@ -171,10 +189,18 @@ namespace BillionCansFactory.UI
             panelRect.sizeDelta = new Vector2(900f, 600f);
             panelRect.anchoredPosition = Vector2.zero;
             var panelImage = panel.AddComponent<Image>();
-            panelImage.color = new Color(0.12f, 0.13f, 0.16f, 0.97f);
+            panelImage.color = UiStyle.PanelDark;
 
+            // Header bar + gold rule; title, language and close live in it.
+            var header = UiStyle.Panel(panel.transform, "Header",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
+                UiStyle.HeaderDark);
+            header.offsetMin = new Vector2(0f, -80f);
+            header.offsetMax = Vector2.zero;
+            UiStyle.AccentLine(panel.transform, 80f);
             var title = Label(panel.transform, "Title", 36, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -40f));
+            title.fontStyle = FontStyle.Bold;
             _titleText = title;
             ActionButton(panel.transform, "CloseButton", "X", new Vector2(1f, 1f),
                 new Vector2(70f, 60f), new Vector2(-50f, -40f),
@@ -186,13 +212,16 @@ namespace BillionCansFactory.UI
                 () => GameSettings.SetLanguage(GameSettings.IsArabic ? 0 : 1));
             _languageText = langButton.GetComponentInChildren<Text>();
 
-            float y = -120f;
+            // Rows compressed to 62px steps so the music toggle fits:
+            // last row (quality) centre -544, buttons end at -572 of 600.
+            _rowIndex = 0;
+            float y = -110f;
             _sensitivityValue = SliderRow(panel.transform, "Touch Sensitivity", y,
                 0.1f, 5f, GameSettings.TouchSensitivity, ApplySensitivity);
-            y -= 70f;
+            y -= 62f;
             _volumeValue = SliderRow(panel.transform, "Volume", y,
                 0f, 1f, GameSettings.MasterVolume, ApplyVolume);
-            y -= 70f;
+            y -= 62f;
             ToggleRow(panel.transform, "Invert camera Y", y, GameSettings.InvertY, value =>
             {
                 GameSettings.InvertY = value;
@@ -200,26 +229,33 @@ namespace BillionCansFactory.UI
                 if (camera != null) camera.SetInvertY(value);
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 70f;
+            y -= 62f;
             ToggleRow(panel.transform, "Haptics", y, GameSettings.HapticsEnabled, value =>
             {
                 GameSettings.HapticsEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 70f;
+            y -= 62f;
             ToggleRow(panel.transform, "Camera shake", y, GameSettings.CameraShakeEnabled, value =>
             {
                 GameSettings.CameraShakeEnabled = value;
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 70f;
+            y -= 62f;
             ToggleRow(panel.transform, "Mute all sound", y, GameSettings.Muted, value =>
             {
                 GameSettings.Muted = value;
                 AudioManager.ApplyMute();
                 GameSettings.SaveToPlayerPrefs();
             });
-            y -= 90f;
+            y -= 62f;
+            ToggleRow(panel.transform, "Music", y, GameSettings.MusicEnabled, value =>
+            {
+                GameSettings.MusicEnabled = value;
+                AudioManager.ApplyMute();
+                GameSettings.SaveToPlayerPrefs();
+            });
+            y -= 62f;
             QualityRow(panel.transform, y);
 
             _root.SetActive(false);
@@ -228,6 +264,7 @@ namespace BillionCansFactory.UI
         private Text SliderRow(Transform panel, string labelText, float y,
             float min, float max, float value, UnityAction<float> onChanged)
         {
+            RowBackground(panel, y);
             var label = Label(panel.transform, labelText, 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
             label.text = LocalizeLabel(labelText);
@@ -248,24 +285,49 @@ namespace BillionCansFactory.UI
             var bgGO = new GameObject("Background");
             bgGO.transform.SetParent(sliderGO.transform, false);
             var bgRect = bgGO.AddComponent<RectTransform>();
-            bgRect.anchorMin = Vector2.zero;
-            bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
+            bgRect.anchorMin = new Vector2(0f, 0.5f);
+            bgRect.anchorMax = new Vector2(1f, 0.5f);
+            bgRect.offsetMin = new Vector2(0f, -9f);
+            bgRect.offsetMax = new Vector2(0f, 9f);
             var bgImage = bgGO.AddComponent<Image>();
             bgImage.color = new Color(1f, 1f, 1f, 0.2f);
+            bgImage.raycastTarget = false;
 
+            var fillAreaGO = new GameObject("Fill Area");
+            fillAreaGO.transform.SetParent(sliderGO.transform, false);
+            var fillAreaRect = fillAreaGO.AddComponent<RectTransform>();
+            fillAreaRect.anchorMin = new Vector2(0f, 0.5f);
+            fillAreaRect.anchorMax = new Vector2(1f, 0.5f);
+            fillAreaRect.offsetMin = new Vector2(0f, -9f);
+            fillAreaRect.offsetMax = new Vector2(0f, 9f);
             var fillGO = new GameObject("Fill");
-            fillGO.transform.SetParent(sliderGO.transform, false);
+            fillGO.transform.SetParent(fillAreaGO.transform, false);
             var fillRect = fillGO.AddComponent<RectTransform>();
             fillRect.anchorMin = Vector2.zero;
             fillRect.anchorMax = Vector2.one;
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
             var fillImage = fillGO.AddComponent<Image>();
-            fillImage.color = new Color(0.15f, 0.55f, 0.25f, 0.9f);
+            fillImage.color = new Color(0.2f, 0.7f, 0.32f, 0.95f);
+            fillImage.raycastTarget = false;
             slider.fillRect = fillRect;
-            slider.targetGraphic = fillImage;
+
+            // Disc handle the thumb can find.
+            var handleAreaGO = new GameObject("Handle Slide Area");
+            handleAreaGO.transform.SetParent(sliderGO.transform, false);
+            var handleAreaRect = handleAreaGO.AddComponent<RectTransform>();
+            handleAreaRect.anchorMin = Vector2.zero;
+            handleAreaRect.anchorMax = Vector2.one;
+            handleAreaRect.offsetMin = new Vector2(10f, 0f);
+            handleAreaRect.offsetMax = new Vector2(-10f, 0f);
+            var handleGO = new GameObject("Handle");
+            handleGO.transform.SetParent(handleAreaGO.transform, false);
+            var handleRect = handleGO.AddComponent<RectTransform>();
+            handleRect.sizeDelta = new Vector2(36f, 36f);
+            var handleDisc = handleGO.AddComponent<CircleGraphic>();
+            handleDisc.color = UiStyle.CoinGoldLight;
+            slider.handleRect = handleRect;
+            slider.targetGraphic = handleDisc;
 
             var valueText = Label(panel.transform, labelText + "Value", 26, TextAnchor.MiddleLeft,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-120f, y));
@@ -276,6 +338,7 @@ namespace BillionCansFactory.UI
         private void ToggleRow(Transform panel, string labelText, float y, bool initial,
             UnityAction<bool> onChanged)
         {
+            RowBackground(panel, y);
             var label = Label(panel.transform, labelText, 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
             label.text = LocalizeLabel(labelText);
@@ -288,27 +351,31 @@ namespace BillionCansFactory.UI
             toggleRect.anchorMax = new Vector2(1f, 1f);
             toggleRect.anchoredPosition = new Vector2(-90f, y);
             toggleRect.sizeDelta = new Vector2(56f, 56f);
-            var bgImage = toggleGO.AddComponent<Image>();
-            bgImage.color = new Color(1f, 1f, 1f, 0.25f);
+            var bgDisc = toggleGO.AddComponent<CircleGraphic>();
+            bgDisc.color = new Color(1f, 1f, 1f, 0.22f);
 
             var checkGO = new GameObject("Checkmark");
             checkGO.transform.SetParent(toggleGO.transform, false);
             var checkRect = checkGO.AddComponent<RectTransform>();
             checkRect.anchorMin = new Vector2(0.5f, 0.5f);
             checkRect.anchorMax = new Vector2(0.5f, 0.5f);
-            checkRect.sizeDelta = new Vector2(40f, 40f);
-            var checkImage = checkGO.AddComponent<Image>();
-            checkImage.color = new Color(0.15f, 0.8f, 0.3f, 0.95f);
+            checkRect.sizeDelta = new Vector2(42f, 42f);
+            var checkDisc = checkGO.AddComponent<CircleGraphic>();
+            checkDisc.color = new Color(0.2f, 0.75f, 0.32f, 0.95f);
+            checkDisc.raycastTarget = false;
+            // No child dot: Toggle fades only its graphic, a child
+            // would stay visible while the toggle is off.
 
             var toggle = toggleGO.AddComponent<Toggle>();
-            toggle.targetGraphic = bgImage;
-            toggle.graphic = checkImage;
+            toggle.targetGraphic = bgDisc;
+            toggle.graphic = checkDisc;
             toggle.isOn = initial;
             toggle.onValueChanged.AddListener(onChanged);
         }
 
         private void QualityRow(Transform panel, float y)
         {
+            RowBackground(panel, y);
             var label = Label(panel.transform, "Quality", 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y));
             label.text = Strings.Quality;
@@ -350,33 +417,7 @@ namespace BillionCansFactory.UI
         }
 
         private GameObject ActionButton(Transform parent, string name, string label,
-            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var rect = go.AddComponent<RectTransform>();
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.sizeDelta = size;
-            rect.anchoredPosition = anchoredPos;
-            var image = go.AddComponent<Image>();
-            image.color = color;
-            var button = go.AddComponent<Button>();
-            if (onClick != null) button.onClick.AddListener(onClick);
-            var textGO = new GameObject("Label");
-            textGO.transform.SetParent(go.transform, false);
-            var textRect = textGO.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-            var text = textGO.AddComponent<Text>();
-            text.font = _font;
-            text.fontSize = 28;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
-            text.text = label;
-            return go;
-        }
+            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick) =>
+            UiStyle.CreateButton(parent, _font, name, label, anchor, size, anchoredPos, color, onClick);
     }
 }

@@ -45,6 +45,7 @@ namespace BillionCansFactory.UI
         private void Awake()
         {
             GameSettings.LoadFromPlayerPrefs();
+            AudioManager.Ensure(); // music starts in the menu, continues in game
             _saveService = ServiceRegistry.Get<SaveService>() ?? new SaveService();
             GameBootstrapper.EnsureEventSystem();
             BuildUI();
@@ -116,25 +117,42 @@ namespace BillionCansFactory.UI
             rootRect.offsetMax = Vector2.zero;
             var bg = root.AddComponent<Image>();
             bg.color = new Color(0.08f, 0.1f, 0.13f, 1f);
+            bg.raycastTarget = false;
+            BuildBackdrop(root.transform);
+
+            // Title panel: translucent card + gold rule + coin discs.
+            var titlePanel = UiStyle.Panel(root.transform, "TitlePanel",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -148f),
+                new Vector2(920f, 196f), new Color(0.05f, 0.07f, 0.10f, 0.78f));
+            UiStyle.AccentLine(titlePanel, 193f);
+            UiStyle.Disc(titlePanel, "TitleCoinL", new Vector2(0f, 0.5f), new Vector2(52f, 0f), 54f, UiStyle.CoinGold);
+            UiStyle.Disc(titlePanel, "TitleCoinLInner", new Vector2(0f, 0.5f), new Vector2(52f, 0f), 40f, UiStyle.CoinGoldLight);
+            UiStyle.Disc(titlePanel, "TitleCoinR", new Vector2(1f, 0.5f), new Vector2(-52f, 0f), 54f, UiStyle.CoinGold);
+            UiStyle.Disc(titlePanel, "TitleCoinRInner", new Vector2(1f, 0.5f), new Vector2(-52f, 0f), 40f, UiStyle.CoinGoldLight);
 
             var title = Label(root.transform, "Title", 54, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f));
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -118f));
+            title.fontStyle = FontStyle.Bold;
+            var titleShadow = title.gameObject.AddComponent<Shadow>();
+            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            titleShadow.effectDistance = new Vector2(3f, -3f);
             _titleText = title;
             var subtitle = Label(root.transform, "Subtitle", 26, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -200f));
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -186f));
+            subtitle.color = new Color(1f, 0.92f, 0.7f, 1f);
             _subtitleText = subtitle;
 
             var newGameGO = ActionButton(root.transform, "NewGameButton", "New Game", new Vector2(0.5f, 0.5f),
-                new Vector2(300f, 80f), new Vector2(0f, 40f),
+                new Vector2(340f, 84f), new Vector2(0f, 30f),
                 new Color(0.15f, 0.55f, 0.25f, 0.95f), StartNewGame);
             _newGameText = newGameGO.GetComponentInChildren<Text>();
             var continueButton = ActionButton(root.transform, "ContinueButton", "Continue",
-                new Vector2(0.5f, 0.5f), new Vector2(300f, 80f), new Vector2(0f, -60f),
+                new Vector2(0.5f, 0.5f), new Vector2(340f, 84f), new Vector2(0f, -70f),
                 new Color(0.2f, 0.35f, 0.6f, 0.95f), ContinueGame);
             _continueText = continueButton.GetComponentInChildren<Text>();
             continueButton.GetComponent<Button>().interactable = _saveService.HasSave;
             var settingsGO = ActionButton(root.transform, "SettingsButton", "Settings", new Vector2(0.5f, 0.5f),
-                new Vector2(300f, 80f), new Vector2(0f, -160f),
+                new Vector2(340f, 84f), new Vector2(0f, -170f),
                 new Color(0.25f, 0.25f, 0.28f, 0.95f),
                 () => { AudioManager.PlayClick(); _settingsPanel?.Toggle(); });
             _settingsText = settingsGO.GetComponentInChildren<Text>();
@@ -146,9 +164,57 @@ namespace BillionCansFactory.UI
                 () => { AudioManager.PlayClick(); GameSettings.SetLanguage(GameSettings.IsArabic ? 0 : 1); });
             _languageText = langGO.GetComponentInChildren<Text>();
 
-            var version = Label(root.transform, "Version", 22, TextAnchor.LowerCenter,
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f));
+            var version = Label(root.transform, "Version", 20, TextAnchor.LowerCenter,
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f));
+            version.color = UiStyle.TextSoft;
             _versionText = version;
+        }
+
+        /// <summary>Layered plain-colour backdrop: dusk sky bands, sun disc,
+        /// factory silhouette and yard strip along the bottom. Decoration
+        /// only — nothing here raycasts.</summary>
+        private void BuildBackdrop(Transform root)
+        {
+            (float top, float bottom, Color color)[] bands =
+            {
+                (1f, 0.72f, new Color(0.10f, 0.16f, 0.28f, 1f)),
+                (0.72f, 0.48f, new Color(0.16f, 0.24f, 0.38f, 1f)),
+                (0.48f, 0.30f, new Color(0.30f, 0.34f, 0.42f, 1f)),
+                (0.30f, 0.16f, new Color(0.45f, 0.38f, 0.30f, 1f)),
+                (0.16f, 0f, new Color(0.23f, 0.18f, 0.12f, 1f)),
+            };
+            foreach (var (top, bottom, color) in bands)
+            {
+                var band = UiStyle.Panel(root, "SkyBand", new Vector2(0f, bottom), new Vector2(1f, top),
+                    Vector2.zero, Vector2.zero, color);
+                band.offsetMin = Vector2.zero;
+                band.offsetMax = Vector2.zero;
+            }
+            UiStyle.Disc(root, "Sun", new Vector2(0.82f, 0.62f), Vector2.zero, 110f,
+                new Color(1f, 0.8f, 0.4f, 0.9f));
+            UiStyle.Disc(root, "SunCore", new Vector2(0.82f, 0.62f), Vector2.zero, 84f,
+                new Color(1f, 0.88f, 0.55f, 1f));
+
+            var silhouette = new Color(0.06f, 0.08f, 0.11f, 1f);
+            // Factory block, roof, chimney and can-pile mound.
+            UiStyle.Panel(root, "FactoryBlock", new Vector2(0.06f, 0.16f), new Vector2(0.06f, 0.16f),
+                new Vector2(170f, 55f), new Vector2(340f, 110f), silhouette);
+            UiStyle.Panel(root, "FactoryRoof", new Vector2(0.06f, 0.16f), new Vector2(0.06f, 0.16f),
+                new Vector2(170f, 118f), new Vector2(370f, 18f), silhouette);
+            UiStyle.Panel(root, "Chimney", new Vector2(0.06f, 0.16f), new Vector2(0.06f, 0.16f),
+                new Vector2(90f, 150f), new Vector2(36f, 90f), silhouette);
+            UiStyle.Disc(root, "Smoke1", new Vector2(0.06f, 0.16f), new Vector2(90f, 215f), 34f,
+                new Color(1f, 1f, 1f, 0.35f));
+            UiStyle.Disc(root, "Smoke2", new Vector2(0.06f, 0.16f), new Vector2(112f, 245f), 46f,
+                new Color(1f, 1f, 1f, 0.25f));
+            UiStyle.Panel(root, "PileMound", new Vector2(0.94f, 0.16f), new Vector2(0.94f, 0.16f),
+                new Vector2(-150f, 30f), new Vector2(300f, 60f), silhouette);
+            UiStyle.Disc(root, "PileTop", new Vector2(0.94f, 0.16f), new Vector2(-150f, 58f), 120f, silhouette);
+            // Lit windows on the factory block.
+            for (int i = 0; i < 5; i++)
+                UiStyle.Panel(root, "Window" + i, new Vector2(0.06f, 0.16f), new Vector2(0.06f, 0.16f),
+                    new Vector2(60f + i * 56f, 62f), new Vector2(30f, 36f),
+                    new Color(1f, 0.82f, 0.4f, 0.9f));
         }
 
         private Text Label(Transform parent, string name, int fontSize, TextAnchor align,
@@ -173,33 +239,7 @@ namespace BillionCansFactory.UI
         }
 
         private GameObject ActionButton(Transform parent, string name, string label,
-            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var rect = go.AddComponent<RectTransform>();
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.sizeDelta = size;
-            rect.anchoredPosition = anchoredPos;
-            var image = go.AddComponent<Image>();
-            image.color = color;
-            var button = go.AddComponent<Button>();
-            if (onClick != null) button.onClick.AddListener(onClick);
-            var textGO = new GameObject("Label");
-            textGO.transform.SetParent(go.transform, false);
-            var textRect = textGO.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-            var text = textGO.AddComponent<Text>();
-            text.font = _font;
-            text.fontSize = 28;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
-            text.text = label;
-            return go;
-        }
+            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick) =>
+            UiStyle.CreateButton(parent, _font, name, label, anchor, size, anchoredPos, color, onClick);
     }
 }

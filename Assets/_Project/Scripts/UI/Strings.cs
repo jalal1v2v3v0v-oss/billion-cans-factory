@@ -199,6 +199,7 @@ namespace BillionCansFactory.UI
         public static string Haptics => T("Haptics", "الاهتزاز");
         public static string CameraShake => T("Camera shake", "اهتزاز الكاميرا");
         public static string MuteAllSound => T("Mute all sound", "كتم كل الأصوات");
+        public static string Music => T("Music", "الموسيقى");
         public static string Quality => T("Quality", "الجودة");
         public static string QualityLow => T("Low", "منخفضة");
         public static string QualityMedium => T("Medium", "متوسطة");

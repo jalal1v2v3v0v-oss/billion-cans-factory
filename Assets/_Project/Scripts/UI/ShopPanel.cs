@@ -28,6 +28,7 @@ namespace BillionCansFactory.UI
         private Wallet _wallet;
         private GameObject _root;
         private Text _titleText;
+        private Text _balanceText;
         private readonly List<Row> _rows = new List<Row>();
         private Font _font;
 
@@ -40,6 +41,7 @@ namespace BillionCansFactory.UI
             public Text CostText;
             public Text BuyText;
             public Button BuyButton;
+            public GameObject BuyGO;
         }
 
         private void Awake()
@@ -99,11 +101,14 @@ namespace BillionCansFactory.UI
 
         private void OnBalanceChanged(long balance)
         {
+            if (_balanceText != null) _balanceText.text = Strings.Coins(balance);
             if (_root != null && _root.activeSelf) Refresh();
         }
 
         private void Refresh()
         {
+            if (_balanceText != null && _wallet != null)
+                _balanceText.text = Strings.Coins(_wallet.Balance);
             if (_applier == null || _upgrades == null) return;
             foreach (var row in _rows)
             {
@@ -111,9 +116,21 @@ namespace BillionCansFactory.UI
                 int level = _upgrades.GetLevel(def);
                 bool maxed = _upgrades.IsMaxed(def);
                 long cost = _upgrades.NextCost(def);
+                bool affordable = !maxed && _wallet != null && _wallet.CanAfford(cost);
                 row.LevelText.text = Strings.Level(level, def.maxLevel);
                 row.CostText.text = maxed ? Strings.Max : Strings.Cost(cost);
-                row.BuyButton.interactable = !maxed && _wallet != null && _wallet.CanAfford(cost);
+                row.CostText.color = maxed
+                    ? UiStyle.CoinGoldLight
+                    : affordable ? Color.white : new Color(0.95f, 0.45f, 0.4f, 1f);
+                row.BuyText.text = maxed ? Strings.Max : Strings.Buy;
+                row.BuyButton.interactable = affordable;
+                // Clear states: green = buy now, grey = cannot afford,
+                // gold = maxed out.
+                UiStyle.SetButtonColor(row.BuyGO, maxed
+                    ? new Color(0.55f, 0.42f, 0.12f, 0.95f)
+                    : affordable
+                        ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
+                        : new Color(0.32f, 0.33f, 0.36f, 0.95f));
             }
         }
 
@@ -173,12 +190,26 @@ namespace BillionCansFactory.UI
             panelRect.sizeDelta = new Vector2(1000f, 580f);
             panelRect.anchoredPosition = Vector2.zero;
             var panelImage = panel.AddComponent<Image>();
-            panelImage.color = new Color(0.12f, 0.13f, 0.16f, 0.97f);
+            panelImage.color = UiStyle.PanelDark;
 
-            // Title + close.
+            // Header bar + gold rule; title, balance and close live in it.
+            var header = UiStyle.Panel(panel.transform, "Header",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
+                UiStyle.HeaderDark);
+            header.offsetMin = new Vector2(0f, -80f);
+            header.offsetMax = Vector2.zero;
+            UiStyle.AccentLine(panel.transform, 80f);
+            UiStyle.Disc(panel.transform, "HeaderCoin", new Vector2(0f, 1f),
+                new Vector2(42f, -40f), 40f, UiStyle.CoinGold);
+            UiStyle.Disc(panel.transform, "HeaderCoinInner", new Vector2(0f, 1f),
+                new Vector2(42f, -40f), 30f, UiStyle.CoinGoldLight);
             var title = Label(panel.transform, "Title", 36, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -40f));
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(78f, -40f));
+            title.fontStyle = FontStyle.Bold;
             _titleText = title;
+            _balanceText = Label(panel.transform, "Balance", 28, TextAnchor.MiddleRight,
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-110f, -40f));
+            _balanceText.color = UiStyle.CoinGoldLight;
             var close = ActionButton(panel.transform, "CloseButton", "X", new Vector2(1f, 1f),
                 new Vector2(70f, 60f), new Vector2(-50f, -40f),
                 new Color(0.5f, 0.2f, 0.2f, 0.95f), Close);
@@ -193,17 +224,19 @@ namespace BillionCansFactory.UI
             if (panel == null) return;
 
             // 8 upgrade lines (content batch added workers): compact
-            // rows so the whole catalog fits the 580px panel.
-            float y = -100f;
+            // rows under the 80px header so the whole catalog fits the
+            // 580px panel (last row bottom = -104 - 7*56 - 25 = -521).
+            float y = -104f;
+            int index = 0;
             foreach (var def in _applier.Catalog)
             {
-                var row = BuildRow(panel, def, y);
+                var row = BuildRow(panel, def, y, index++);
                 _rows.Add(row);
                 y -= 56f;
             }
         }
 
-        private Row BuildRow(Transform panel, UpgradeDefinition def, float y)
+        private Row BuildRow(Transform panel, UpgradeDefinition def, float y, int index)
         {
             var rowGO = new GameObject("Row_" + def.upgradeId);
             rowGO.transform.SetParent(panel, false);
@@ -213,7 +246,16 @@ namespace BillionCansFactory.UI
             rect.anchoredPosition = new Vector2(0f, y);
             rect.sizeDelta = new Vector2(0f, 50f);
             var bg = rowGO.AddComponent<Image>();
-            bg.color = new Color(1f, 1f, 1f, 0.08f);
+            // Alternating row tint + hairline separator.
+            bg.color = index % 2 == 0
+                ? new Color(1f, 1f, 1f, 0.09f)
+                : new Color(1f, 1f, 1f, 0.03f);
+            bg.raycastTarget = false;
+            var separator = UiStyle.Panel(rowGO.transform, "Separator",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, Vector2.zero,
+                new Color(1f, 1f, 1f, 0.14f));
+            separator.offsetMin = new Vector2(16f, 0f);
+            separator.offsetMax = new Vector2(-16f, 2f);
 
             var row = new Row { Definition = def };
             var name = Label(rowGO.transform, "Name", 28, TextAnchor.MiddleLeft,
@@ -232,6 +274,7 @@ namespace BillionCansFactory.UI
             var buy = ActionButton(rowGO.transform, "BuyButton", "Buy", new Vector2(1f, 0.5f),
                 new Vector2(150f, 44f), new Vector2(-90f, 0f),
                 new Color(0.15f, 0.55f, 0.25f, 0.95f), () => Buy(row));
+            row.BuyGO = buy;
             row.BuyButton = buy.GetComponent<Button>();
             row.BuyText = buy.GetComponentInChildren<Text>();
             return row;
@@ -259,33 +302,8 @@ namespace BillionCansFactory.UI
         }
 
         private GameObject ActionButton(Transform parent, string name, string label,
-            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityEngine.Events.UnityAction onClick)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var rect = go.AddComponent<RectTransform>();
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.sizeDelta = size;
-            rect.anchoredPosition = anchoredPos;
-            var image = go.AddComponent<Image>();
-            image.color = color;
-            var button = go.AddComponent<Button>();
-            if (onClick != null) button.onClick.AddListener(onClick);
-            var textGO = new GameObject("Label");
-            textGO.transform.SetParent(go.transform, false);
-            var textRect = textGO.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-            var text = textGO.AddComponent<Text>();
-            text.font = _font;
-            text.fontSize = 28;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
-            text.text = label;
-            return go;
-        }
+            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color,
+            UnityEngine.Events.UnityAction onClick) =>
+            UiStyle.CreateButton(parent, _font, name, label, anchor, size, anchoredPos, color, onClick);
     }
 }

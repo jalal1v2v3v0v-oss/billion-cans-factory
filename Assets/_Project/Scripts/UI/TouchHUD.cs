@@ -60,6 +60,9 @@ namespace BillionCansFactory.UI
         private Text _runText;
         private Text _dropText;
         private GameObject _pauseText;
+        private RectTransform _promptPill;
+        private RectTransform _toastPill;
+        private RectTransform _goalFill;
         private bool _paused;
 
         private PlayerInteractor _interactor;
@@ -95,6 +98,12 @@ namespace BillionCansFactory.UI
                 float pct = total > 0 ? 100f * _counter.Processed / total : 0f;
                 _goalText.text = Strings.Goal(CanCounterService.FormatShort(_counter.Processed),
                     CanCounterService.FormatShort(total), pct);
+                if (_goalFill != null)
+                {
+                    float frac = total > 0
+                        ? Mathf.Clamp01((float)_counter.Processed / total) : 0f;
+                    _goalFill.anchorMax = new Vector2(Mathf.Max(frac, 0.002f), 1f);
+                }
             }
         }
 
@@ -189,15 +198,19 @@ namespace BillionCansFactory.UI
 
         private void OnPromptChanged(string text)
         {
-            if (_promptText == null) return;
+            if (_promptText == null || _promptPill == null) return;
             _promptText.text = Strings.Prompt(text);
-            _promptText.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            bool show = !string.IsNullOrEmpty(text);
+            _promptPill.gameObject.SetActive(show);
+            if (show) SizePill(_promptPill, _promptText, 58f);
         }
 
         private void ShowToast(string message)
         {
-            if (_toastText == null) return;
+            if (_toastText == null || _toastPill == null) return;
             _toastText.text = Strings.Toast(message);
+            _toastPill.gameObject.SetActive(true);
+            SizePill(_toastPill, _toastText, 54f);
             CancelInvoke(nameof(ClearToast));
             Invoke(nameof(ClearToast), 3f);
         }
@@ -205,6 +218,21 @@ namespace BillionCansFactory.UI
         private void ClearToast()
         {
             if (_toastText != null) _toastText.text = string.Empty;
+            if (_toastPill != null) _toastPill.gameObject.SetActive(false);
+        }
+
+        /// <summary>Fit a pill background (centre rect + end discs) to its text.</summary>
+        private static void SizePill(RectTransform pill, Text text, float height)
+        {
+            float width = Mathf.Clamp(text.preferredWidth + height + 36f, 240f, 980f);
+            pill.sizeDelta = new Vector2(width, height);
+            float half = (width - height) * 0.5f;
+            var left = pill.Find("PillLeft") as RectTransform;
+            var right = pill.Find("PillRight") as RectTransform;
+            var centre = pill.Find("PillCentre") as RectTransform;
+            if (left != null) left.anchoredPosition = new Vector2(-half, 0f);
+            if (right != null) right.anchoredPosition = new Vector2(half, 0f);
+            if (centre != null) centre.sizeDelta = new Vector2(width - height, height);
         }
 
         // ---------- Pause (Phase B: simple time freeze + overlay) ----------
@@ -306,32 +334,86 @@ namespace BillionCansFactory.UI
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(150f, 292f));
             _moveLabel.text = Strings.MoveLabel;
 
-            // Top bar texts.
-            _balanceText = Label(root, "BalanceText", 34, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(0.4f, 1f), new Vector2(20f, -16f));
-            _carriedText = Label(root, "CarriedText", 28, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(0.4f, 1f), new Vector2(20f, -60f));
-            _goalText = Label(root, "GoalText", 24, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(0.4f, 1f), new Vector2(20f, -100f));
-            _processedText = Label(root, "ProcessedText", 28, TextAnchor.UpperCenter,
-                new Vector2(0.3f, 1f), new Vector2(0.7f, 1f), new Vector2(0f, -16f));
-            _missionText = Label(root, "MissionText", 26, TextAnchor.UpperCenter,
-                new Vector2(0.3f, 1f), new Vector2(0.7f, 1f), new Vector2(0f, -56f));
-            _machineText = Label(root, "MachineText", 24, TextAnchor.UpperCenter,
-                new Vector2(0.2f, 1f), new Vector2(0.8f, 1f), new Vector2(0f, -92f));
+            // Top bar (batch 3 declutter): one translucent panel holds
+            // coins/bag (left) and processed/mission (centre); the goal
+            // gets a thin progress bar under it. Nothing overlaps at the
+            // 1280x720 reference or on wider phones: left texts end by
+            // x~300, centre texts span ~440-840, top-right buttons start
+            // at x~840. The bar never raycasts, so look-drag still works
+            // everywhere except on the buttons themselves.
+            var topBar = UiStyle.Panel(root, "TopBar", new Vector2(0f, 1f), new Vector2(1f, 1f),
+                Vector2.zero, Vector2.zero, UiStyle.BarTranslucent);
+            topBar.offsetMin = new Vector2(0f, -92f);
+            topBar.offsetMax = Vector2.zero;
+            UiStyle.AccentLine(root, 92f);
 
-            // Centre prompt + toast.
-            _promptText = Label(root, "PromptText", 30, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -90f));
-            _promptText.gameObject.SetActive(false);
-            _toastText = Label(root, "ToastText", 28, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 110f));
+            // Goal progress: track + fill directly under the accent line.
+            var goalTrack = UiStyle.Panel(root, "GoalTrack", new Vector2(0f, 1f), new Vector2(1f, 1f),
+                Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.45f));
+            goalTrack.offsetMin = new Vector2(0f, -103f);
+            goalTrack.offsetMax = new Vector2(0f, -95f);
+            _goalFill = UiStyle.Panel(goalTrack, "GoalFill", new Vector2(0f, 0f), new Vector2(0.002f, 1f),
+                Vector2.zero, Vector2.zero, new Color(0.35f, 0.85f, 0.4f, 0.95f));
+            _goalFill.offsetMin = Vector2.zero;
+            _goalFill.offsetMax = Vector2.zero;
 
-            // Pause overlay text.
-            _pauseText = Label(root, "PauseText", 44, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero).gameObject;
-            _pauseTextComponent = _pauseText.GetComponent<Text>();
-            if (_pauseTextComponent != null) _pauseTextComponent.text = Strings.Paused;
+            // Coin icon: gold disc + lighter inner disc + glyph.
+            UiStyle.Disc(root, "CoinIcon", new Vector2(0f, 1f), new Vector2(36f, -30f), 38f, UiStyle.CoinGold);
+            UiStyle.Disc(root, "CoinIconInner", new Vector2(0f, 1f), new Vector2(36f, -30f), 28f, UiStyle.CoinGoldLight);
+            var coinGlyph = Label(root, "CoinGlyph", 22, TextAnchor.MiddleCenter,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -30f));
+            coinGlyph.text = "¢";
+            coinGlyph.color = new Color(0.45f, 0.3f, 0.05f, 1f);
+            coinGlyph.fontStyle = FontStyle.Bold;
+            _balanceText = Label(root, "BalanceText", 32, TextAnchor.MiddleLeft,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(64f, -30f));
+
+            // Bag icon: handle ring (disc + bar-coloured centre) + body + flap.
+            UiStyle.Disc(root, "BagHandle", new Vector2(0f, 1f), new Vector2(36f, -62f), 20f,
+                new Color(0.85f, 0.65f, 0.4f, 1f));
+            UiStyle.Disc(root, "BagHandleHole", new Vector2(0f, 1f), new Vector2(36f, -62f), 11f,
+                new Color(0.10f, 0.12f, 0.16f, 1f));
+            UiStyle.Panel(root, "BagBody", new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(36f, -76f), new Vector2(30f, 24f), new Color(0.55f, 0.38f, 0.2f, 1f));
+            UiStyle.Panel(root, "BagFlap", new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(36f, -68f), new Vector2(30f, 7f), new Color(0.7f, 0.5f, 0.28f, 1f));
+            _carriedText = Label(root, "CarriedText", 27, TextAnchor.MiddleLeft,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(64f, -70f));
+
+            _processedText = Label(root, "ProcessedText", 28, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f));
+            // Mission target icon: white/red/white concentric discs.
+            UiStyle.Disc(root, "MissionTarget", new Vector2(0.5f, 1f), new Vector2(-228f, -66f), 24f, Color.white);
+            UiStyle.Disc(root, "MissionTargetMid", new Vector2(0.5f, 1f), new Vector2(-228f, -66f), 16f,
+                new Color(0.85f, 0.25f, 0.2f, 1f));
+            UiStyle.Disc(root, "MissionTargetDot", new Vector2(0.5f, 1f), new Vector2(-228f, -66f), 7f, Color.white);
+            _missionText = Label(root, "MissionText", 25, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(14f, -66f));
+            _missionText.color = new Color(1f, 0.92f, 0.7f, 1f);
+
+            // Goal text (left, under the progress bar) + machine status (centre).
+            _goalText = Label(root, "GoalText", 21, TextAnchor.MiddleLeft,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -124f));
+            _goalText.color = UiStyle.TextSoft;
+            _machineText = Label(root, "MachineText", 23, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -124f));
+
+            // Centre prompt + toast, each on a translucent pill.
+            _promptPill = Pill(root, "PromptPill", new Vector2(0f, -90f), 58f, out _promptText, 30);
+            _promptPill.gameObject.SetActive(false);
+            _toastPill = Pill(root, "ToastPill", new Vector2(0f, 120f), 54f, out _toastText, 27);
+            _toastPill.gameObject.SetActive(false);
+
+            // Pause overlay: dim + label, toggled as one.
+            var pauseDim = UiStyle.Panel(root, "PauseOverlay", Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.45f));
+            pauseDim.offsetMin = Vector2.zero;
+            pauseDim.offsetMax = Vector2.zero;
+            _pauseText = pauseDim.gameObject;
+            var pauseLabel = Label(pauseDim, "PauseText", 48, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
+            _pauseTextComponent = pauseLabel;
+            _pauseTextComponent.text = Strings.Paused;
             _pauseText.SetActive(false);
 
             // Action buttons (bottom-right, above the look area).
@@ -413,35 +495,32 @@ namespace BillionCansFactory.UI
             return text;
         }
 
-        private GameObject ActionButton(Transform parent, string name, string label,
-            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick)
+        /// <summary>Translucent pill (centre rect + two end discs) with a
+        /// centred label; SizePill fits it to the text when shown.</summary>
+        private RectTransform Pill(Transform parent, string name, Vector2 anchoredPos,
+            float height, out Text text, int fontSize)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var rect = go.AddComponent<RectTransform>();
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.sizeDelta = size;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = anchoredPos;
-            var image = go.AddComponent<Image>();
-            image.color = color;
-            var button = go.AddComponent<Button>();
-            if (onClick != null) button.onClick.AddListener(onClick);
-            var textGO = new GameObject("Label");
-            textGO.transform.SetParent(go.transform, false);
-            var textRect = textGO.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-            var text = textGO.AddComponent<Text>();
-            text.font = _font;
-            text.fontSize = 28;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
-            text.text = label;
-            return go;
+            rect.sizeDelta = new Vector2(320f, height);
+            UiStyle.Panel(rect, "PillCentre", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(320f - height, height), UiStyle.PillDark);
+            UiStyle.Disc(rect, "PillLeft", new Vector2(0.5f, 0.5f),
+                new Vector2(-(320f - height) * 0.5f, 0f), height, UiStyle.PillDark);
+            UiStyle.Disc(rect, "PillRight", new Vector2(0.5f, 0.5f),
+                new Vector2((320f - height) * 0.5f, 0f), height, UiStyle.PillDark);
+            text = Label(rect, name + "Text", fontSize, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
+            return rect;
         }
+
+        private GameObject ActionButton(Transform parent, string name, string label,
+            Vector2 anchor, Vector2 size, Vector2 anchoredPos, Color color, UnityAction onClick) =>
+            UiStyle.CreateButton(parent, _font, name, label, anchor, size, anchoredPos, color, onClick);
 
         private static void AddHold(GameObject buttonGO, UnityAction<bool> onHold)
         {
