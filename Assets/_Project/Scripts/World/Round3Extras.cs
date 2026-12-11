@@ -7,6 +7,7 @@ using BillionCansFactory.Factory;
 using BillionCansFactory.Progression;
 using BillionCansFactory.UI;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace BillionCansFactory.World
 {
@@ -159,19 +160,26 @@ namespace BillionCansFactory.World
     }
 
     /// <summary>
-    /// Floating guide arrow (round 3): a small arrow held in front
-    /// of the player at eye level, yaw-only, pointing horizontally
-    /// at the current mission's target — pile, kiosk, sorter or
-    /// gate — hiding when the player arrives. (User screenshot
-    /// 2026-12-11: the old 1.2 m arrow at player+2.75 m sat over
-    /// the head and filled the screen pointing at the sky.)
-    /// Positions are fed by GameplayBootstrap; the mission comes
-    /// from MissionService.
+    /// HUD guide arrow: a small 2D arrow under the mission line
+    /// at top-centre, rotating in screen space by the relative
+    /// bearing to the current mission's target — pile, kiosk,
+    /// sorter or gate (tutorial OverrideTarget wins). Straight
+    /// ahead points up, right points right, behind points down;
+    /// hides on arrival. Replaces the 3D arrow: two 3D attempts
+    /// read as a giant gold object filling the first-person view
+    /// (user screenshots 2026-12-11). Own canvas at sorting
+    /// order 5: above the HUD (0), below order/contract cards
+    /// (6), tutorial card (7) and panels (10/11), so menus cover
+    /// it; pause hides it explicitly. Positions are fed by
+    /// GameplayBootstrap; the mission comes from MissionService.
     /// </summary>
     public class MissionArrow : MonoBehaviour
     {
         private Transform _player;
-        private Transform _arrow;
+        private GameObject _arrowRoot;
+        private RectTransform _arrowSpin;
+        private float _shownAngle;
+        private bool _angleInit;
         private Vector3 _pile, _kiosk, _sorter;
 
         /// <summary>Batch G tutorial: when set, the arrow points here
@@ -187,44 +195,102 @@ namespace BillionCansFactory.World
             _pile = pile; _kiosk = kiosk; _sorter = sorter;
             _southGate = southGate; _eastGate = eastGate;
             _westGate = westGate; _northGate = northGate;
-            BuildArrow();
+            BuildHudArrow();
         }
 
-        private void BuildArrow()
+        private void BuildHudArrow()
         {
-            _arrow = new GameObject("MissionArrow").transform;
-            var gold = new Color(0.98f, 0.78f, 0.2f);
-            // ~0.5 m long overall, constant world scale.
-            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shaft.transform.SetParent(_arrow, false);
-            shaft.transform.localPosition = new Vector3(0f, 0f, -0.11f);
-            shaft.transform.localScale = new Vector3(0.07f, 0.07f, 0.28f);
-            var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            head.transform.SetParent(_arrow, false);
-            head.transform.localPosition = new Vector3(0f, 0f, 0.14f);
-            head.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            head.transform.localScale = new Vector3(0.22f, 0.14f, 0.22f);
-            foreach (var part in new[] { shaft, head })
-            {
-                var collider = part.GetComponent<Collider>();
-                if (collider != null) Destroy(collider);
-                var renderer = part.GetComponent<MeshRenderer>();
-                if (renderer != null)
-                {
-                    renderer.material = DefaultMaterial.Emissive(gold, 0.8f);
-                    renderer.shadowCastingMode =
-                        UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-            }
+            var canvasGO = new GameObject("MissionArrowCanvas");
+            canvasGO.transform.SetParent(transform, false);
+            var canvas = canvasGO.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 5; // above HUD, below cards/panels
+            var scaler = canvasGO.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var root = new GameObject("SafeRoot");
+            root.transform.SetParent(canvasGO.transform, false);
+            var rootRect = root.AddComponent<RectTransform>();
+            rootRect.anchorMin = Vector2.zero;
+            rootRect.anchorMax = Vector2.one;
+            rootRect.offsetMin = Vector2.zero;
+            rootRect.offsetMax = Vector2.zero;
+            root.AddComponent<SafeAreaFitter>();
+
+            // Just under the mission line, centred on the free
+            // band (x536 at the 1280 reference, i.e. -104 from
+            // centre anchor) and below the goal/XP bars (which
+            // end at y-112): a 44px arrow at y-138 spans
+            // y-116..-160, clear of the order card (top-left,
+            // ends x376), contract card (top-right, starts
+            // x874) and goal line (left, y-124).
+            _arrowRoot = new GameObject("MissionArrowHud");
+            _arrowRoot.transform.SetParent(root.transform, false);
+            var rootArrowRect = _arrowRoot.AddComponent<RectTransform>();
+            rootArrowRect.anchorMin = new Vector2(0.5f, 1f);
+            rootArrowRect.anchorMax = new Vector2(0.5f, 1f);
+            rootArrowRect.anchoredPosition = new Vector2(-104f, -138f);
+            rootArrowRect.sizeDelta = new Vector2(44f, 44f);
+
+            // Faint dark disc behind the arrow for readability
+            // against sky and factory alike; does not spin.
+            var discGO = new GameObject("ArrowDisc");
+            discGO.transform.SetParent(_arrowRoot.transform, false);
+            var discRect = discGO.AddComponent<RectTransform>();
+            discRect.anchorMin = Vector2.zero;
+            discRect.anchorMax = Vector2.one;
+            discRect.offsetMin = Vector2.zero;
+            discRect.offsetMax = Vector2.zero;
+            var disc = discGO.AddComponent<CircleGraphic>();
+            disc.color = new Color(0.05f, 0.07f, 0.10f, 0.38f);
+            disc.raycastTarget = false;
+
+            var spinGO = new GameObject("ArrowSpin");
+            spinGO.transform.SetParent(_arrowRoot.transform, false);
+            _arrowSpin = spinGO.AddComponent<RectTransform>();
+            _arrowSpin.anchorMin = Vector2.zero;
+            _arrowSpin.anchorMax = Vector2.one;
+            _arrowSpin.offsetMin = Vector2.zero;
+            _arrowSpin.offsetMax = Vector2.zero;
+
+            // Dark outline pass (slightly larger polygon) under
+            // the gold fill; both procedural, no font glyph.
+            var outlineGO = new GameObject("ArrowOutline");
+            outlineGO.transform.SetParent(spinGO.transform, false);
+            var outlineRect = outlineGO.AddComponent<RectTransform>();
+            outlineRect.anchorMin = Vector2.zero;
+            outlineRect.anchorMax = Vector2.one;
+            outlineRect.offsetMin = new Vector2(-3f, -3f);
+            outlineRect.offsetMax = new Vector2(3f, 3f);
+            var outline = outlineGO.AddComponent<ArrowGraphic>();
+            outline.color = new Color(0.16f, 0.11f, 0.02f, 0.95f);
+            outline.raycastTarget = false;
+
+            var fillGO = new GameObject("ArrowFill");
+            fillGO.transform.SetParent(spinGO.transform, false);
+            var fillRect = fillGO.AddComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            var fill = fillGO.AddComponent<ArrowGraphic>();
+            fill.color = new Color(0.98f, 0.78f, 0.2f, 1f);
+            fill.raycastTarget = false;
+
+            _arrowRoot.SetActive(false);
         }
 
         private void LateUpdate()
         {
-            if (_player == null || _arrow == null) return;
+            if (_player == null || _arrowRoot == null) return;
             var mission = ServiceRegistry.Get<MissionService>()?.ActiveMission;
-            if (mission == null && OverrideTarget == null)
+            if ((mission == null && OverrideTarget == null) ||
+                Time.timeScale <= 0f) // paused: pause overlay owns screen
             {
-                _arrow.gameObject.SetActive(false);
+                _arrowRoot.SetActive(false);
+                _angleInit = false;
                 return;
             }
             Vector3 target = OverrideTarget ?? (mission.targetKind switch
@@ -241,23 +307,71 @@ namespace BillionCansFactory.World
             Vector3 to = target - _player.position;
             to.y = 0f;
             bool show = to.magnitude > 1.8f;
-            _arrow.gameObject.SetActive(show);
-            if (!show) return;
-            // Held 1.35 m in front of the player's facing at about
-            // eye level, so it is always in view but never fills
-            // the screen; yaw-only rotation toward the target, so
-            // it can never pitch at the sky or ground.
+            _arrowRoot.SetActive(show);
+            if (!show)
+            {
+                _angleInit = false;
+                return;
+            }
             Vector3 facing = _player.forward;
             facing.y = 0f;
             if (facing.sqrMagnitude < 0.001f) facing = Vector3.forward;
             facing.Normalize();
-            float bob = Mathf.Sin(Time.time * 2.6f) * 0.05f;
-            // Player origin is at the feet, camera at +1.6 m.
-            _arrow.position = _player.position + facing * 1.35f
-                + new Vector3(0f, 1.8f + bob, 0f);
-            var wanted = Quaternion.LookRotation(to.normalized);
-            _arrow.rotation = Quaternion.Slerp(_arrow.rotation, wanted,
-                1f - Mathf.Exp(-8f * Time.deltaTime));
+            // Relative bearing: 0 ahead, +90 target to the right,
+            // 180 behind. Screen-space z rotation is counter-
+            // clockwise positive, so negate: ahead = up (0),
+            // right = -90 (points right), behind = 180 (down).
+            float bearing = Vector3.SignedAngle(facing,
+                to.normalized, Vector3.up);
+            float wanted = -bearing;
+            if (!_angleInit)
+            {
+                _shownAngle = wanted;
+                _angleInit = true;
+            }
+            else
+            {
+                _shownAngle = Mathf.LerpAngle(_shownAngle, wanted,
+                    1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
+            }
+            _arrowSpin.localRotation =
+                Quaternion.Euler(0f, 0f, _shownAngle);
+            // Gentle pulse so the eye catches it without motion
+            // sickness; scale only, position fixed.
+            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.06f;
+            _arrowSpin.localScale = new Vector3(pulse, pulse, 1f);
+        }
+
+        /// <summary>Procedural arrow polygon pointing up, drawn
+        /// as a triangle fan from an interior point. No sprite
+        /// or font glyph needed.</summary>
+        private sealed class ArrowGraphic : Graphic
+        {
+            private static readonly Vector2[] Points =
+            {
+                new Vector2(0f, 0.50f),    // tip
+                new Vector2(0.42f, -0.06f), // right wing
+                new Vector2(0.16f, -0.06f), // right notch
+                new Vector2(0.16f, -0.50f), // shaft bottom right
+                new Vector2(-0.16f, -0.50f),
+                new Vector2(-0.16f, -0.06f),
+                new Vector2(-0.42f, -0.06f),
+            };
+
+            protected override void OnPopulateMesh(VertexHelper vh)
+            {
+                vh.Clear();
+                Rect rect = rectTransform.rect;
+                Vector2 centre = rect.center;
+                Vector2 scale = new Vector2(rect.width, rect.height);
+                vh.AddVert(centre, color, Vector2.zero);
+                foreach (var point in Points)
+                    vh.AddVert(centre + point * scale, color,
+                        Vector2.zero);
+                for (int i = 0; i < Points.Length; i++)
+                    vh.AddTriangle(0, i + 1,
+                        (i + 1) % Points.Length + 1);
+            }
         }
     }
 }
