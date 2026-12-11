@@ -60,6 +60,13 @@ namespace BillionCansFactory.Save
         public long contractReward;
         public float contractSecondsLeft;
 
+        // Batch F (additive; old saves load 0 = unseeded, seeded
+        // silently from lifetime processed on load): factory level
+        // + XP inside the level. Perks derive from level; prestige
+        // never resets either field.
+        public int factoryLevel;
+        public long factoryXp;
+
         // Player
         public float[] playerPosition = new float[3];
         public List<SaveCanEntry> carriedCans = new List<SaveCanEntry>();

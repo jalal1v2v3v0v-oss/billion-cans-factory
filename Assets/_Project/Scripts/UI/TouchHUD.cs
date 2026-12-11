@@ -66,6 +66,8 @@ namespace BillionCansFactory.UI
         private GameObject _pauseText;
         private RectTransform _toastPill;
         private RectTransform _goalFill;
+        private RectTransform _xpFill; // Batch F factory XP bar
+        private int _lastFactoryLevel = -1;
         private bool _paused;
 
         // Contextual action buttons (batch 4, user design): USE appears
@@ -168,6 +170,16 @@ namespace BillionCansFactory.UI
                     _goalFill.anchorMax = new Vector2(Mathf.Max(frac, 0.002f), 1f);
                 }
             }
+            // Batch F: factory XP fill + level suffix refresh.
+            if (_xpFill != null)
+                _xpFill.anchorMax = new Vector2(
+                    Mathf.Max(FactoryLevel.ProgressFraction, 0.002f), 1f);
+            if (_lastFactoryLevel != FactoryLevel.Level)
+            {
+                _lastFactoryLevel = FactoryLevel.Level;
+                if (_counter != null)
+                    OnTotalProcessedChanged(_counter.Processed);
+            }
         }
 
         private void OnEnable()
@@ -250,7 +262,8 @@ namespace BillionCansFactory.UI
         private void OnTotalProcessedChanged(long total)
         {
             if (_processedText != null)
-                _processedText.text = Strings.Processed(CanCounterService.FormatShort(total));
+                _processedText.text = Strings.ProcessedWithLevel(
+                    CanCounterService.FormatShort(total), FactoryLevel.Level);
         }
 
         private void OnMissionUpdated(string missionId)
@@ -502,6 +515,20 @@ namespace BillionCansFactory.UI
                 Vector2.zero, Vector2.zero, new Color(0.35f, 0.85f, 0.4f, 0.95f));
             _goalFill.offsetMin = Vector2.zero;
             _goalFill.offsetMax = Vector2.zero;
+
+            // Batch F factory XP: thin purple bar under the goal
+            // bar, centre segment only (x ~390-870 at the 1280
+            // reference) so it never slides under the order card
+            // (top-left, ends x376) or contract card (top-right,
+            // starts x874). Level number rides the processed line.
+            var xpTrack = UiStyle.Panel(root, "XpTrack", new Vector2(0.305f, 1f), new Vector2(0.68f, 1f),
+                Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.45f));
+            xpTrack.offsetMin = new Vector2(0f, -112f);
+            xpTrack.offsetMax = new Vector2(0f, -105f);
+            _xpFill = UiStyle.Panel(xpTrack, "XpFill", new Vector2(0f, 0f), new Vector2(0.002f, 1f),
+                Vector2.zero, Vector2.zero, new Color(0.62f, 0.4f, 0.95f, 0.95f));
+            _xpFill.offsetMin = Vector2.zero;
+            _xpFill.offsetMax = Vector2.zero;
 
             // Coin icon: gold disc + lighter inner disc + glyph.
             UiStyle.Disc(root, "CoinIcon", new Vector2(0f, 1f), new Vector2(36f, -30f), 38f, UiStyle.CoinGold);

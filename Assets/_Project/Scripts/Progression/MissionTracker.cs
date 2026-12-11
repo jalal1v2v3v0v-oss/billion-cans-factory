@@ -281,6 +281,9 @@ namespace BillionCansFactory.Progression
 
             if (_wallet != null && mission.rewardMoney > 0)
                 _wallet.Add(mission.rewardMoney);
+            // Batch F: mission bonus XP (a fifth of the coin reward).
+            World.BatchFExtras.AddBonusXp(
+                System.Math.Max(5, mission.rewardMoney / 5));
             GameEvents.RaiseToast(Strings.MissionComplete(
                 Strings.MissionName(mission.missionId), mission.rewardMoney));
             _chainIndex++;

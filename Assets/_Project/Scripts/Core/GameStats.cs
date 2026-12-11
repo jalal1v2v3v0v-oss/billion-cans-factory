@@ -38,8 +38,12 @@ namespace BillionCansFactory.Core
         // additively in SaveData; old saves load as 0. The billion
         // counter itself is LIFETIME and never resets on prestige —
         // ProcessedAtLastPrestige is the baseline the next prestige
-        // requirement (100,000 processed this run) is measured from.
-        public const long PrestigeRequirement = 100_000;
+        // requirement is measured from. Batch F balance: 100,000 ->
+        // 50,000 processed this run. At a realistic 150-350
+        // processed/min the old gate meant 5-11 hours per prestige
+        // for +10% earnings — effectively unreachable; 50,000 is
+        // 2.5-5.5 hours, still a long-term goal.
+        public const long PrestigeRequirement = 50_000;
         public static int PrestigeLevel;
         public static long ProcessedAtLastPrestige;
         public static int OperatorCount;

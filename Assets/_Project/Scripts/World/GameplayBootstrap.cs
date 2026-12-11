@@ -100,6 +100,9 @@ namespace BillionCansFactory.World
 
         private void Start()
         {
+            // Batch F: factory level baseline for a fresh game;
+            // RestoreSaveIfRequested overwrites/seeds it on Continue.
+            FactoryLevel.Reset();
             EnsureEventSystem();
             BuildAudio();
             BuildLighting();
@@ -1957,6 +1960,9 @@ namespace BillionCansFactory.World
             // Batch B: Billion Monument, special orders, daily quests.
             var batchBGO = new GameObject("BatchBExtras");
             batchBGO.AddComponent<BatchBExtras>();
+            // Batch F: factory-level XP + level-up rewards.
+            var batchFGO = new GameObject("BatchFExtras");
+            batchFGO.AddComponent<BatchFExtras>();
             arrow.Init(_playerTransform, pilePosition, kioskPosition,
                 new Vector3(-2f, 0f, -10f),
                 new Vector3(10f, 0f, 4f),
@@ -1998,7 +2004,7 @@ namespace BillionCansFactory.World
         /// <summary>Batch D prestige (confirmed in the shop dialog):
         /// coins/upgrades/workers/zones/missions reset; the billion
         /// counter is LIFETIME and never resets — the requirement is
-        /// 100,000 processed since the last prestige, tracked by
+        /// 50,000 processed since the last prestige (Batch F), tracked by
         /// GameStats.ProcessedAtLastPrestige. Every can currently
         /// collected/in transit (bag, workers, machines, storage)
         /// returns to Remaining so the inventory equation holds.
@@ -2097,6 +2103,9 @@ namespace BillionCansFactory.World
                 processedAtLastPrestige = GameStats.ProcessedAtLastPrestige,
                 operatorCount = _workers != null
                     ? _workers.OperatorCount : GameStats.OperatorCount,
+                // Batch F factory level (permanent, prestige-safe).
+                factoryLevel = FactoryLevel.Level,
+                factoryXp = FactoryLevel.Xp,
             };
             // Batch D pallet storage (already inside inTransit).
             if (_truck != null)
@@ -2284,6 +2293,12 @@ namespace BillionCansFactory.World
                 ReadMissionProgress(data),
                 new HashSet<string>(data.completedMissions ?? new List<string>()),
                 data.activeMissionId);
+
+            // Batch F factory level before ApplyAll so bag/speed
+            // perks are included. Old saves (factoryLevel 0) seed
+            // silently from lifetime processed — no coin dump.
+            FactoryLevel.Restore(data.factoryLevel, data.factoryXp,
+                data.processed);
 
             // Upgrades (Phase D): levels were restored above; apply them
             // now so speeds, capacity and prices match the save.

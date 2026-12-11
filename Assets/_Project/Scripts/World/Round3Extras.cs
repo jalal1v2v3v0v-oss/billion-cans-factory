@@ -1,7 +1,9 @@
 using System;
+using BillionCansFactory.Audio;
 using BillionCansFactory.Cans;
 using BillionCansFactory.Core;
 using BillionCansFactory.Economy;
+using BillionCansFactory.Factory;
 using BillionCansFactory.Progression;
 using BillionCansFactory.UI;
 using UnityEngine;
@@ -13,6 +15,14 @@ namespace BillionCansFactory.World
     /// a daily login reward with streak, and achievements that pay
     /// coins once each. Checked on scene start and every two seconds
     /// for achievements; toasts are bilingual through Strings.
+    ///
+    /// Batch F: achievement set expanded (100k/1M processed, 25k
+    /// coins held, first prestige, a maxed machine, factory level
+    /// 10/25) with rewards scaled to difficulty, coin sound +
+    /// haptics on unlock, and a summary line for the stats panel.
+    /// Claimed state stays in PlayerPrefs (one key per id), so
+    /// already-unlocked achievements are never retro-paid; the new
+    /// ones pay once when first seen earned.
     /// </summary>
     public class Round3Extras : MonoBehaviour
     {
@@ -47,6 +57,41 @@ namespace BillionCansFactory.World
             GameEvents.RaiseToast(Strings.DailyReward(reward, streak));
         }
 
+        /// <summary>Every achievement id + one-time coin reward
+        /// (Batch F table; stats panel summary reads this).</summary>
+        private static readonly (string id, long reward)[] Achievements =
+        {
+            ("ach_process_100", 100),
+            ("ach_process_1000", 300),
+            ("ach_process_10000", 1000),
+            ("ach_process_100000", 5000),
+            ("ach_process_1000000", 25000),
+            ("ach_worker_1", 100),
+            ("ach_worker_5", 500),
+            ("ach_all_yards", 750),
+            ("ach_rich", 500),
+            ("ach_rich_25000", 2500),
+            ("ach_prestige_1", 2000),
+            ("ach_machine_max", 1500),
+            ("ach_factory_10", 1000),
+            ("ach_factory_25", 5000),
+        };
+
+        /// <summary>Unlocked count / total / coins earned from
+        /// achievements, for the stats panel.</summary>
+        public static (int unlocked, int total, long coins) AchievementSummary()
+        {
+            int unlocked = 0;
+            long coins = 0;
+            foreach (var (id, reward) in Achievements)
+                if (PlayerPrefs.GetInt(id, 0) != 0)
+                {
+                    unlocked++;
+                    coins += reward;
+                }
+            return (unlocked, Achievements.Length, coins);
+        }
+
         private static void CheckAchievements()
         {
             var counter = ServiceRegistry.Get<CanCounterService>();
@@ -55,19 +100,42 @@ namespace BillionCansFactory.World
             var unlocks = ServiceRegistry.Get<UnlockService>();
             if (counter == null || wallet == null) return;
 
-            TryAward("ach_process_100", counter.Processed >= 100, 100);
-            TryAward("ach_process_1000", counter.Processed >= 1000, 300);
-            TryAward("ach_process_10000", counter.Processed >= 10000, 1000);
-            TryAward("ach_worker_1",
-                (upgrades?.GetLevelById("hire_worker") ?? 0) >= 1, 100);
-            TryAward("ach_worker_5",
-                (upgrades?.GetLevelById("hire_worker") ?? 0) >= 5, 500);
-            TryAward("ach_all_yards",
-                unlocks != null && unlocks.IsUnlocked("south_yard") &&
-                unlocks.IsUnlocked("east_yard") &&
-                unlocks.IsUnlocked("west_yard") &&
-                unlocks.IsUnlocked("north_yard"), 750);
-            TryAward("ach_rich", wallet.Balance >= 5000, 500);
+            bool Earned(string id) => id switch
+            {
+                "ach_process_100" => counter.Processed >= 100,
+                "ach_process_1000" => counter.Processed >= 1000,
+                "ach_process_10000" => counter.Processed >= 10000,
+                "ach_process_100000" => counter.Processed >= 100000,
+                "ach_process_1000000" => counter.Processed >= 1000000,
+                "ach_worker_1" =>
+                    (upgrades?.GetLevelById("hire_worker") ?? 0) >= 1,
+                "ach_worker_5" =>
+                    (upgrades?.GetLevelById("hire_worker") ?? 0) >= 5,
+                "ach_all_yards" => unlocks != null
+                    && unlocks.IsUnlocked("south_yard")
+                    && unlocks.IsUnlocked("east_yard")
+                    && unlocks.IsUnlocked("west_yard")
+                    && unlocks.IsUnlocked("north_yard"),
+                "ach_rich" => wallet.Balance >= 5000,
+                "ach_rich_25000" => wallet.Balance >= 25000,
+                "ach_prestige_1" => GameStats.PrestigeLevel >= 1,
+                "ach_machine_max" => AnyMachineMaxed(),
+                "ach_factory_10" => FactoryLevel.Level >= 10,
+                "ach_factory_25" => FactoryLevel.Level >= 25,
+                _ => false,
+            };
+
+            foreach (var (id, reward) in Achievements)
+                TryAward(id, Earned(id), reward);
+        }
+
+        private static bool AnyMachineMaxed()
+        {
+            if (PlayerPrefs.GetInt("ach_machine_max", 0) != 0) return true;
+            foreach (var machine in FindObjectsOfType<MachineBase>())
+                if (machine.IsUpgradeable && machine.IsMaxUpgrade)
+                    return true;
+            return false;
         }
 
         private static void TryAward(string id, bool earned, long reward)
@@ -78,6 +146,8 @@ namespace BillionCansFactory.World
             ServiceRegistry.Get<Wallet>()?.Add(reward);
             GameEvents.RaiseToast(Strings.Achievement(
                 Strings.AchievementName(id), reward));
+            AudioManager.PlayCoin();
+            Haptics.Play();
         }
     }
 

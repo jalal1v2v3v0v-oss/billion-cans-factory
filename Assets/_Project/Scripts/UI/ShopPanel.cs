@@ -154,7 +154,7 @@ namespace BillionCansFactory.UI
 
         /// <summary>Batch D rows: switch one worker carrier&lt;-&gt;operator
         /// (free, instant; a carrying worker switches after depositing)
-        /// and Prestige (enabled at 100,000 processed this run, opens
+        /// and Prestige (enabled at 50,000 processed this run (Batch F), opens
         /// the confirmation dialog — V2.1: confirm only zones/prestige).</summary>
         private void RefreshSpecialRows()
         {

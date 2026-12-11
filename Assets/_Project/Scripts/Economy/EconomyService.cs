@@ -53,9 +53,17 @@ namespace BillionCansFactory.Economy
             // Batch A: golden-can boost doubles sell prices for 30s.
             // Batch D: EarningsMultiplier also carries the permanent
             // prestige bonus (+10% per level).
+            // Batch F: factory-level sell perk (+2% per sell perk)
+            // stacks multiplicatively with both.
             float scale = UnityEngine.Mathf.Clamp01(quality)
-                * SellPriceMultiplier * GameStats.EarningsMultiplier;
-            long price = (long)(basePrice * scale);
+                * SellPriceMultiplier * GameStats.EarningsMultiplier
+                * FactoryLevel.SellMultiplier;
+            // Batch F balance: round instead of floor. With flooring,
+            // percentage bonuses (sell_price upgrade, prestige,
+            // factory perks) did nothing until they crossed a whole
+            // coin — e.g. dirty aluminum stayed 1 coin even at +50%.
+            // Base prices at scale 1 are unchanged by rounding.
+            long price = RoundCoins(basePrice * scale);
             if (state == CanState.Premium)
             {
                 // Batch C: Premium value = contents x1.2 (V2.1 doc:
@@ -66,12 +74,15 @@ namespace BillionCansFactory.Economy
                 // step. Premium is now max(contents x1.2, packed
                 // value + 1) so it always wins. Billion counting is
                 // unchanged: once, at manufacture.
-                long packedValue = (long)((basePrice + 1) * scale);
-                long premiumValue = (long)(basePrice * 1.2f * scale);
+                long packedValue = RoundCoins((basePrice + 1) * scale);
+                long premiumValue = RoundCoins(basePrice * 1.2f * scale);
                 price = System.Math.Max(packedValue + 1, premiumValue);
             }
             return System.Math.Max(1, price);
         }
+
+        private static long RoundCoins(float value) =>
+            (long)System.Math.Round(value);
 
         public long GetBatchPrice(ProcessingBatch batch) =>
             GetUnitPrice(batch.Material, batch.State, batch.Quality) * batch.Quantity;

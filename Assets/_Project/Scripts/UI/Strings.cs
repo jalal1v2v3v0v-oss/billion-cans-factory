@@ -457,6 +457,46 @@ namespace BillionCansFactory.UI
         public static string ContractDeclined =>
             T("Contract declined.", "تم رفض العقد.");
 
+        // ---------- Batch F: factory levels, achievements ----------
+        /// <summary>HUD processed line with factory level suffix.</summary>
+        public static string ProcessedWithLevel(string total, int level) =>
+            T($"Processed: {total} / 1.0B  •  Factory Lv {level}",
+              $"المعالجة: {total} / 1.0B  •  مستوى المصنع {level}");
+
+        /// <summary>Factory perk name in LOGICAL order
+        /// (0 sell, 1 worker, 2 machine, 3 bag).</summary>
+        public static string PerkName(int kind) => kind switch
+        {
+            0 => Arabic ? "+2% سعر البيع" : "+2% sell price",
+            1 => Arabic ? "+2% سرعة العمال" : "+2% worker speed",
+            2 => Arabic ? "+2% سرعة الآلات" : "+2% machine speed",
+            3 => Arabic ? "+1 خانة حقيبة" : "+1 bag slot",
+            _ => string.Empty,
+        };
+
+        public static string FactoryLevelUp(int level, long reward, int perkKind) =>
+            perkKind >= 0
+                ? T($"Factory level {level}! +{Num(reward)} coins, perk: {PerkName(perkKind)}.",
+                    $"مستوى المصنع {level}! +{Num(reward)} عملة، ميزة: {PerkName(perkKind)}.")
+                : T($"Factory level {level} (max)! +{Num(reward)} coins.",
+                    $"مستوى المصنع {level} (الأقصى)! +{Num(reward)} عملة.");
+
+        public static string StatFactoryLevel(int level, long xp, long needed) =>
+            T($"Factory level: {level}  (XP {Num(xp)}/{Num(needed)})",
+              $"مستوى المصنع: {level}  (خبرة {Num(xp)}/{Num(needed)})");
+
+        public static string StatFactoryPerks(int sellPct, int workerPct,
+            int machinePct, int bagBonus) =>
+            T($"Level perks: sell +{sellPct}%, workers +{workerPct}%, " +
+              $"machines +{machinePct}%, bag +{bagBonus}",
+              $"مزايا المستوى: بيع +{sellPct}%، عمال +{workerPct}%، " +
+              $"آلات +{machinePct}%، حقيبة +{bagBonus}");
+
+        public static string StatAchievements(int unlocked, int total,
+            long coinsEarned) =>
+            T($"Achievements: {unlocked}/{total}  (+{Num(coinsEarned)} coins earned)",
+              $"الإنجازات: {unlocked}/{total}  (+{Num(coinsEarned)} عملة مكتسبة)");
+
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>
             T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");
@@ -479,6 +519,14 @@ namespace BillionCansFactory.UI
             "ach_worker_5" => Arabic ? "طاقم كامل من 5 عمال" : "Full crew of 5",
             "ach_all_yards" => Arabic ? "افتح كل الساحات" : "Open every yard",
             "ach_rich" => Arabic ? "اجمع 5000 عملة" : "Hold 5000 coins",
+            // Batch F additions (coin rewards paid once on unlock).
+            "ach_process_100000" => Arabic ? "عالج 100000 علبة" : "Process 100,000 cans",
+            "ach_process_1000000" => Arabic ? "عالج مليون علبة" : "Process 1,000,000 cans",
+            "ach_rich_25000" => Arabic ? "اجمع 25000 عملة" : "Hold 25,000 coins",
+            "ach_prestige_1" => Arabic ? "أول إعادة استثمار" : "First prestige",
+            "ach_machine_max" => Arabic ? "طوّر آلة للمستوى الأقصى" : "Max out a machine",
+            "ach_factory_10" => Arabic ? "مستوى مصنع 10" : "Factory level 10",
+            "ach_factory_25" => Arabic ? "مستوى مصنع 25" : "Factory level 25",
             _ => id,
         };
 

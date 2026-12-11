@@ -220,6 +220,8 @@ namespace BillionCansFactory.World
                 _orderTimer = OrderGap;
                 if (_card != null) _card.SetActive(false);
                 ServiceRegistry.Get<Wallet>()?.Add(_orderReward);
+                // Batch F: special-order bonus XP = target cans.
+                BatchFExtras.AddBonusXp(_orderTarget);
                 GameEvents.RaiseToast(Strings.OrderDone(_orderReward));
                 AudioManager.PlayCoin();
                 Haptics.Play();

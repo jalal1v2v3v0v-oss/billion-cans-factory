@@ -19,8 +19,9 @@ namespace BillionCansFactory.World
     /// Progress counts only sales AFTER acceptance, through
     /// GameStats.OnSoldBatch (EconomyService.SellBatch — kiosk,
     /// packer and truck sales all funnel there). Reward bonus is
-    /// 3x base value per can (material) or 4 coins/can (output) —
-    /// clearly better per can than special orders (2x base) — paid
+    /// 2.5x base value per can (material) or 3 coins/can (output,
+    /// Batch F balance) — still better per can than special
+    /// orders (2x base) — paid
     /// on top of the normal sale proceeds. Expiry has no penalty.
     /// First offer 3 minutes in, then 4 minutes after a contract
     /// ends (complete / expired / declined / lapsed).
@@ -112,13 +113,21 @@ namespace BillionCansFactory.World
                 _target = 150 + 50 * UnityEngine.Random.Range(0, 6);
                 long basePrice = _material == (int)CanMaterial.Aluminum ||
                     _material == (int)CanMaterial.Coloured ? 2 : 1;
-                _reward = Round10(_target * basePrice * 3);
+                // Batch F balance: bonus 3x -> 2.5x base. At 3x a
+                // 400-aluminum contract paid 2,400 bonus alone —
+                // roughly ten minutes of whole-line income, every
+                // ~14 minutes. 2.5x still beats the special order's
+                // 2x per can, without trivialising the mid-game.
+                _reward = Round10((long)(_target * basePrice * 2.5));
             }
             else
             {
                 _material = -1;
                 _target = 100 + 25 * UnityEngine.Random.Range(0, 7);
-                _reward = Round10(_target * 4);
+                // Batch F balance: output bonus 4 -> 3 coins/can
+                // (premium itself sells for ~4; the bonus was a
+                // second full sale price on top).
+                _reward = Round10(_target * 3);
             }
             _progress = 0;
             _secondsLeft = OfferLifetime;
@@ -182,8 +191,12 @@ namespace BillionCansFactory.World
             if (_progress >= _target)
             {
                 long reward = _reward;
+                long target = _target;
                 EndContract(silent: false);
                 ServiceRegistry.Get<Wallet>()?.Add(reward);
+                // Batch F: contract completion bonus XP (half the
+                // target, on top of the per-can processed XP).
+                BatchFExtras.AddBonusXp(target / 2);
                 GameEvents.RaiseToast(Strings.ContractDone(reward));
                 AudioManager.PlayCoin();
                 Haptics.Play();

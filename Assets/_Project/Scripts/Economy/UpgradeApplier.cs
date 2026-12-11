@@ -47,7 +47,13 @@ namespace BillionCansFactory.Economy
         {
             _upgrades = ServiceRegistry.Get<UpgradeService>();
             BuildCatalog();
+            // Batch F: factory-level perks (bag/worker/machine) are
+            // folded into Apply below; re-apply whenever the level
+            // changes so a level-up takes effect immediately.
+            FactoryLevel.OnChanged += ApplyAll;
         }
+
+        private void OnDestroy() => FactoryLevel.OnChanged -= ApplyAll;
 
         public void BindPlayer(PlayerInventory inventory, PlayerController controller)
         {
@@ -61,10 +67,12 @@ namespace BillionCansFactory.Economy
             ApplyAll();
         }
 
-        /// <summary>Bag + cart share one capacity (round 3).</summary>
+        /// <summary>Bag + cart share one capacity (round 3);
+        /// Batch F factory bag perks add +1 slot each.</summary>
         private void ApplyCapacity()
         {
-            _inventory?.SetCapacity(BaseBagCapacity + _bagLevel * 5 + _cartLevel * 15);
+            _inventory?.SetCapacity(BaseBagCapacity + _bagLevel * 5
+                + _cartLevel * 15 + FactoryLevel.BagBonus);
             _cartView?.SetOwned(_cartLevel > 0);
         }
 
@@ -108,7 +116,11 @@ namespace BillionCansFactory.Economy
                         BaseRunSpeed + level * def.effectPerLevel);
                     break;
                 case UpgradeKind.ProcessingSpeed:
-                    MachineBase.GlobalSpeedMultiplier = 1f + level * def.effectPerLevel;
+                    // Batch F machine perk stacks multiplicatively
+                    // (per-machine level + operator stack on top).
+                    MachineBase.GlobalSpeedMultiplier =
+                        (1f + level * def.effectPerLevel)
+                        * FactoryLevel.MachineSpeedMultiplier;
                     break;
                 case UpgradeKind.MachineCapacity:
                     int extra = (int)(level * def.effectPerLevel);
@@ -124,7 +136,10 @@ namespace BillionCansFactory.Economy
                     _workers?.SetWorkerCount(level);
                     break;
                 case UpgradeKind.WorkerSpeed:
-                    _workers?.SetSpeedMultiplier(1f + level * def.effectPerLevel);
+                    // Batch F worker perk stacks multiplicatively.
+                    _workers?.SetSpeedMultiplier(
+                        (1f + level * def.effectPerLevel)
+                        * FactoryLevel.WorkerSpeedMultiplier);
                     break;
                 case UpgradeKind.WorkerCarry:
                     _workers?.SetCarryCapacity(
@@ -145,7 +160,10 @@ namespace BillionCansFactory.Economy
             _catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 5, 250, 1f));
             _catalog.Add(CreateDefinition("worker_speed", "Worker Speed", UpgradeKind.WorkerSpeed, 5, 120, 0.15f));
             _catalog.Add(CreateDefinition("worker_carry", "Worker Bags", UpgradeKind.WorkerCarry, 5, 150, 2f));
-            _catalog.Add(CreateDefinition("cart", "Push Cart", UpgradeKind.Cart, 3, 400, 15f));
+            // Batch F balance: cart 400 -> 300 base. +15 capacity
+            // equals three bag levels (50+80+128=258); at 400 it was
+            // never the right buy until the bag was maxed.
+            _catalog.Add(CreateDefinition("cart", "Push Cart", UpgradeKind.Cart, 3, 300, 15f));
         }
 
         private static UpgradeDefinition CreateDefinition(string id, string name, UpgradeKind kind,

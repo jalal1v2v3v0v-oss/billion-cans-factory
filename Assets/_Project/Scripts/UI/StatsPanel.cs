@@ -21,7 +21,9 @@ namespace BillionCansFactory.UI
         private GameObject _root;
         private Font _font;
         private Text _titleText;
-        private readonly Text[] _lines = new Text[12]; // +3 quests (B), +prestige/pallets (D)
+        // +3 quests (B), +prestige/pallets (D),
+        // +factory level/perks/achievements (F)
+        private readonly Text[] _lines = new Text[15];
 
         private void Awake() => BuildUI();
 
@@ -57,6 +59,7 @@ namespace BillionCansFactory.UI
             var span = System.TimeSpan.FromSeconds(GameStats.PlaytimeSeconds);
             string hms = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
             var questLines = World.BatchBExtras.QuestLines();
+            var ach = World.Round3Extras.AchievementSummary();
             string[] values =
             {
                 Strings.StatCollected(GameStats.TotalCollected),
@@ -66,10 +69,17 @@ namespace BillionCansFactory.UI
                 Strings.StatWorkers(upgrades?.GetLevelById("hire_worker") ?? 0),
                 Strings.StatPlaytime(hms),
                 Strings.StatGoal(pct.ToString("F6")),
+                Strings.StatFactoryLevel(FactoryLevel.Level,
+                    FactoryLevel.Xp, FactoryLevel.XpNeeded),
+                Strings.StatFactoryPerks(FactoryLevel.SellPerks * 2,
+                    FactoryLevel.WorkerPerks * 2,
+                    FactoryLevel.MachinePerks * 2,
+                    FactoryLevel.BagBonus),
                 Strings.StatPrestige(GameStats.PrestigeLevel),
                 Strings.StatPallets(
                     World.TruckSystem.Instance?.FullPallets ?? 0,
                     World.TruckSystem.Instance?.StoredCans ?? 0),
+                Strings.StatAchievements(ach.unlocked, ach.total, ach.coins),
                 questLines[0], questLines[1], questLines[2],
             };
             for (int i = 0; i < _lines.Length && i < values.Length; i++)
@@ -123,7 +133,9 @@ namespace BillionCansFactory.UI
                 new Vector2(1f, 1f), new Vector2(70f, 60f), new Vector2(-50f, -40f),
                 new Color(0.5f, 0.2f, 0.2f, 0.95f), Close);
 
-            float y = -122f;
+            // Batch F: 15 rows compacted (40px step, font 22) to
+            // fit the same 740px panel under the 80px header.
+            float y = -112f;
             for (int i = 0; i < _lines.Length; i++)
             {
                 var bg = UiStyle.Panel(panel.transform, "RowBg" + i,
@@ -131,12 +143,12 @@ namespace BillionCansFactory.UI
                     i % 2 == 0
                         ? new Color(1f, 1f, 1f, 0.07f)
                         : new Color(1f, 1f, 1f, 0.02f));
-                bg.offsetMin = new Vector2(16f, y - 24f);
-                bg.offsetMax = new Vector2(-16f, y + 24f);
-                _lines[i] = Label(panel.transform, "StatLine" + i, 25,
+                bg.offsetMin = new Vector2(16f, y - 19f);
+                bg.offsetMax = new Vector2(-16f, y + 19f);
+                _lines[i] = Label(panel.transform, "StatLine" + i, 22,
                     TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(44f, y));
-                y -= 52f;
+                y -= 40f;
             }
             _root.SetActive(false);
         }
