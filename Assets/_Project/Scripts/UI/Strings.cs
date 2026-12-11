@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using BillionCansFactory.Core;
 using BillionCansFactory.Economy;
 
@@ -158,6 +159,58 @@ namespace BillionCansFactory.UI
         public static string Toast(string english)
         {
             if (string.IsNullOrEmpty(english) || !Arabic) return english;
+
+            // Parameterized toasts (build #14 video: these two reached
+            // the phone in English inside the Arabic UI).
+            Match m;
+            if ((m = Regex.Match(english,
+                    @"^Rejected (\d+) can\(s\) — wrong type for this machine\.$")).Success)
+                return ArabicText.Display(
+                    $"تم رفض {m.Groups[1].Value} علبة — نوع غير مناسب لهذه الآلة.", true);
+            if ((m = Regex.Match(english,
+                    @"^(\d+) can\(s\) stayed in your bag — they need sorting first\.$")).Success)
+                return ArabicText.Display(
+                    $"بقيت {m.Groups[1].Value} علبة في حقيبتك — تحتاج إلى فرز أولاً.", true);
+            if ((m = Regex.Match(english,
+                    @"^Fed (\d+) can\(s\) into the sorter\.$")).Success)
+                return ArabicText.Display(
+                    $"تم إدخال {m.Groups[1].Value} علبة في الفرازة.", true);
+            if ((m = Regex.Match(english,
+                    @"^Sold (\d+) packed cans for (\d+) coins\.$")).Success)
+                return ArabicText.Display(
+                    $"بعت {m.Groups[1].Value} علبة معبأة مقابل {m.Groups[2].Value} عملة.", true);
+            if ((m = Regex.Match(english,
+                    @"^Sold (\d+) cans for (\d+) coins\.$")).Success)
+                return ArabicText.Display(
+                    $"بعت {m.Groups[1].Value} علبة مقابل {m.Groups[2].Value} عملة.", true);
+            if ((m = Regex.Match(english,
+                    @"^South Yard needs (.+)\.$")).Success)
+            {
+                string need = m.Groups[1].Value
+                    .Replace("more processed cans", "علبة معالجة إضافية")
+                    .Replace("more coins", "عملة إضافية")
+                    .Replace(" and ", " و");
+                return ArabicText.Display($"الساحة الجنوبية تحتاج إلى {need}.", true);
+            }
+            // Machine status line: "Sorter: Working 40% • In 3 • Out 1"
+            if ((m = Regex.Match(english,
+                    @"^(.+): (\w+) (\d+%) • In (\d+) • Out (\d+)$")).Success)
+            {
+                string status = m.Groups[2].Value switch
+                {
+                    "Working" => "تعمل",
+                    "Idle" => "خاملة",
+                    "Blocked" => "محظورة",
+                    "Broken" => "معطلة",
+                    "NoPower" => "بلا طاقة",
+                    "Disabled" => "متوقفة",
+                    _ => m.Groups[2].Value,
+                };
+                return ArabicText.Display(
+                    $"{MachineName(m.Groups[1].Value)}: {status} {m.Groups[3].Value} • " +
+                    $"الداخل {m.Groups[4].Value} • الخارج {m.Groups[5].Value}", true);
+            }
+
             return english switch
             {
                 "Bag is full — sell your cans first." => ArabicText.Display("الحقيبة ممتلئة — بِع علبك أولاً.", true),
