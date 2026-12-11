@@ -173,8 +173,11 @@ namespace BillionCansFactory.Cans
                 // Resources-template material (builds #11-#13: the
                 // primitive's own material uses the error shader
                 // because Standard is stripped from the player).
+                // Round 3: the mound read as a plain grey heap.
+                // Dark crushed-can brown-grey under the big coloured
+                // dressing cans (GameplayBootstrap.DressPile).
                 renderer.material = DefaultMaterial.Tinted(
-                    new Color(0.32f, 0.33f, 0.36f));
+                    new Color(0.3f, 0.26f, 0.22f));
             }
             // The sphere's own collider would block the raycast target;
             // the root collider (set up by GameplayBootstrap) is the

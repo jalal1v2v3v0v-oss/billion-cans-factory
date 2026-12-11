@@ -34,6 +34,9 @@ namespace BillionCansFactory.Economy
         private UpgradeService _upgrades;
         private PlayerInventory _inventory;
         private PlayerController _controller;
+        private CartView _cartView;
+        private int _bagLevel;
+        private int _cartLevel;
         private WorkerManager _workers;
         private readonly List<UpgradeDefinition> _catalog = new List<UpgradeDefinition>();
         private readonly List<MachineBase> _machines = new List<MachineBase>();
@@ -50,6 +53,19 @@ namespace BillionCansFactory.Economy
         {
             _inventory = inventory;
             _controller = controller;
+        }
+
+        public void BindCart(CartView cartView)
+        {
+            _cartView = cartView;
+            ApplyAll();
+        }
+
+        /// <summary>Bag + cart share one capacity (round 3).</summary>
+        private void ApplyCapacity()
+        {
+            _inventory?.SetCapacity(BaseBagCapacity + _bagLevel * 5 + _cartLevel * 15);
+            _cartView?.SetOwned(_cartLevel > 0);
         }
 
         /// <summary>Workers are built after the applier; binding also
@@ -79,7 +95,12 @@ namespace BillionCansFactory.Economy
             switch (def.kind)
             {
                 case UpgradeKind.BagCapacity:
-                    _inventory?.SetCapacity(BaseBagCapacity + (int)(level * def.effectPerLevel));
+                    _bagLevel = level;
+                    ApplyCapacity();
+                    break;
+                case UpgradeKind.Cart:
+                    _cartLevel = level;
+                    ApplyCapacity();
                     break;
                 case UpgradeKind.MoveSpeed:
                     _controller?.SetMoveSpeed(
@@ -121,9 +142,10 @@ namespace BillionCansFactory.Economy
             _catalog.Add(CreateDefinition("machine_capacity", "Bigger Buffers", UpgradeKind.MachineCapacity, 5, 120, 2f));
             _catalog.Add(CreateDefinition("conveyor_speed", "Faster Belts", UpgradeKind.ConveyorSpeed, 5, 90, 0.15f));
             _catalog.Add(CreateDefinition("sell_price", "Better Prices", UpgradeKind.SellPrice, 5, 150, 0.1f));
-            _catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 3, 250, 1f));
+            _catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 5, 250, 1f));
             _catalog.Add(CreateDefinition("worker_speed", "Worker Speed", UpgradeKind.WorkerSpeed, 5, 120, 0.15f));
             _catalog.Add(CreateDefinition("worker_carry", "Worker Bags", UpgradeKind.WorkerCarry, 5, 150, 2f));
+            _catalog.Add(CreateDefinition("cart", "Push Cart", UpgradeKind.Cart, 3, 400, 15f));
         }
 
         private static UpgradeDefinition CreateDefinition(string id, string name, UpgradeKind kind,

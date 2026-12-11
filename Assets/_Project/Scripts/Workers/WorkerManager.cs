@@ -18,19 +18,23 @@ namespace BillionCansFactory.Workers
     /// </summary>
     public class WorkerManager : MonoBehaviour
     {
-        public const int MaxWorkers = 3;
+        public const int MaxWorkers = 5;
 
         private static readonly Color[] Shirts =
         {
             new Color(0.92f, 0.52f, 0.14f), // orange
             new Color(0.14f, 0.62f, 0.62f), // teal
             new Color(0.52f, 0.34f, 0.78f), // purple
+            new Color(0.25f, 0.65f, 0.3f),  // green
+            new Color(0.85f, 0.3f, 0.35f),  // red
         };
         private static readonly Color[] Caps =
         {
             new Color(0.85f, 0.72f, 0.16f),
             new Color(0.2f, 0.38f, 0.8f),
             new Color(0.78f, 0.24f, 0.24f),
+            new Color(0.95f, 0.85f, 0.3f),
+            new Color(0.3f, 0.3f, 0.32f),
         };
 
         private readonly WorkerAgent[] _agents = new WorkerAgent[MaxWorkers];
@@ -112,7 +116,7 @@ namespace BillionCansFactory.Workers
             if (_agents[index] != null || _pile == null || _sorter == null)
                 return;
 
-            float lane = (index - 1) * 0.95f;
+            float lane = (index - 2) * 0.8f;
             Vector3 sorterPos = _sorter.transform.position;
             Vector3 sorterStand = sorterPos + new Vector3(lane, 0f, 1.9f);
 

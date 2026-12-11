@@ -1,0 +1,163 @@
+using System;
+using BillionCansFactory.Cans;
+using BillionCansFactory.Core;
+using BillionCansFactory.Economy;
+using BillionCansFactory.Progression;
+using BillionCansFactory.UI;
+using UnityEngine;
+
+namespace BillionCansFactory.World
+{
+    /// <summary>
+    /// Round-3 extras that need no save-format change (PlayerPrefs):
+    /// a daily login reward with streak, and achievements that pay
+    /// coins once each. Checked on scene start and every two seconds
+    /// for achievements; toasts are bilingual through Strings.
+    /// </summary>
+    public class Round3Extras : MonoBehaviour
+    {
+        private float _checkTimer;
+
+        private void Start()
+        {
+            GrantDailyReward();
+        }
+
+        private void Update()
+        {
+            _checkTimer -= Time.deltaTime;
+            if (_checkTimer > 0f) return;
+            _checkTimer = 2f;
+            CheckAchievements();
+        }
+
+        private static void GrantDailyReward()
+        {
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            string last = PlayerPrefs.GetString("bcf_daily_last", "");
+            if (last == today) return;
+            int streak = PlayerPrefs.GetInt("bcf_daily_streak", 0);
+            string yesterday = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd");
+            streak = last == yesterday ? streak + 1 : 1;
+            PlayerPrefs.SetString("bcf_daily_last", today);
+            PlayerPrefs.SetInt("bcf_daily_streak", streak);
+            PlayerPrefs.Save();
+            long reward = Math.Min(50 + (streak - 1) * 25, 200);
+            ServiceRegistry.Get<Wallet>()?.Add(reward);
+            GameEvents.RaiseToast(Strings.DailyReward(reward, streak));
+        }
+
+        private static void CheckAchievements()
+        {
+            var counter = ServiceRegistry.Get<CanCounterService>();
+            var wallet = ServiceRegistry.Get<Wallet>();
+            var upgrades = ServiceRegistry.Get<UpgradeService>();
+            var unlocks = ServiceRegistry.Get<UnlockService>();
+            if (counter == null || wallet == null) return;
+
+            TryAward("ach_process_100", counter.Processed >= 100, 100);
+            TryAward("ach_process_1000", counter.Processed >= 1000, 300);
+            TryAward("ach_process_10000", counter.Processed >= 10000, 1000);
+            TryAward("ach_worker_1",
+                (upgrades?.GetLevelById("hire_worker") ?? 0) >= 1, 100);
+            TryAward("ach_worker_5",
+                (upgrades?.GetLevelById("hire_worker") ?? 0) >= 5, 500);
+            TryAward("ach_all_yards",
+                unlocks != null && unlocks.IsUnlocked("south_yard") &&
+                unlocks.IsUnlocked("east_yard") &&
+                unlocks.IsUnlocked("west_yard"), 750);
+            TryAward("ach_rich", wallet.Balance >= 5000, 500);
+        }
+
+        private static void TryAward(string id, bool earned, long reward)
+        {
+            if (!earned || PlayerPrefs.GetInt(id, 0) != 0) return;
+            PlayerPrefs.SetInt(id, 1);
+            PlayerPrefs.Save();
+            ServiceRegistry.Get<Wallet>()?.Add(reward);
+            GameEvents.RaiseToast(Strings.Achievement(
+                Strings.AchievementName(id), reward));
+        }
+    }
+
+    /// <summary>
+    /// Floating guide arrow (round 3): hovers over the player and
+    /// points at the current mission's target — pile, kiosk, sorter
+    /// or gate — hiding when the player arrives. Positions are fed
+    /// by GameplayBootstrap; the mission comes from MissionService.
+    /// </summary>
+    public class MissionArrow : MonoBehaviour
+    {
+        private Transform _player;
+        private Transform _arrow;
+        private Vector3 _pile, _kiosk, _sorter;
+        private Vector3 _southGate, _eastGate, _westGate;
+
+        public void Init(Transform player, Vector3 pile, Vector3 kiosk,
+            Vector3 sorter, Vector3 southGate, Vector3 eastGate,
+            Vector3 westGate)
+        {
+            _player = player;
+            _pile = pile; _kiosk = kiosk; _sorter = sorter;
+            _southGate = southGate; _eastGate = eastGate;
+            _westGate = westGate;
+            BuildArrow();
+        }
+
+        private void BuildArrow()
+        {
+            _arrow = new GameObject("MissionArrow").transform;
+            var gold = new Color(0.98f, 0.78f, 0.2f);
+            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shaft.transform.SetParent(_arrow, false);
+            shaft.transform.localPosition = new Vector3(0f, 0f, -0.18f);
+            shaft.transform.localScale = new Vector3(0.16f, 0.16f, 0.55f);
+            var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            head.transform.SetParent(_arrow, false);
+            head.transform.localPosition = new Vector3(0f, 0f, 0.32f);
+            head.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            head.transform.localScale = new Vector3(0.5f, 0.42f, 0.5f);
+            foreach (var part in new[] { shaft, head })
+            {
+                var collider = part.GetComponent<Collider>();
+                if (collider != null) Destroy(collider);
+                var renderer = part.GetComponent<MeshRenderer>();
+                if (renderer != null)
+                {
+                    renderer.material = DefaultMaterial.Emissive(gold, 0.8f);
+                    renderer.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_player == null || _arrow == null) return;
+            var mission = ServiceRegistry.Get<MissionService>()?.ActiveMission;
+            if (mission == null)
+            {
+                _arrow.gameObject.SetActive(false);
+                return;
+            }
+            Vector3 target = mission.targetKind switch
+            {
+                MissionTargetKind.CollectCans => _pile,
+                MissionTargetKind.FeedSorter => _sorter,
+                MissionTargetKind.ProcessCans => _sorter,
+                MissionTargetKind.UnlockZone => _southGate,
+                MissionTargetKind.UnlockEastYard => _eastGate,
+                MissionTargetKind.UnlockWestYard => _westGate,
+                _ => _kiosk, // sell / earn / buy / hire: the kiosk/shop
+            };
+            Vector3 to = target - _player.position;
+            to.y = 0f;
+            bool show = to.magnitude > 3.2f;
+            _arrow.gameObject.SetActive(show);
+            if (!show) return;
+            float bob = Mathf.Sin(Time.time * 2.6f) * 0.14f;
+            _arrow.position = _player.position + new Vector3(0f, 2.75f + bob, 0f);
+            _arrow.rotation = Quaternion.LookRotation(to.normalized);
+        }
+    }
+}

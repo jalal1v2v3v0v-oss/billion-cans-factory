@@ -223,16 +223,16 @@ namespace BillionCansFactory.UI
             var panel = _root.transform.Find("Panel");
             if (panel == null) return;
 
-            // 9 upgrade lines (round 2 added worker bags): compact
+            // 10 upgrade lines (round 3 added the cart): compact
             // rows under the 80px header so the whole catalog fits the
-            // 580px panel (last row bottom = -100 - 8*50 - 22 = -522).
-            float y = -100f;
+            // 580px panel (last row bottom = -98 - 9*46 - 20 = -532).
+            float y = -98f;
             int index = 0;
             foreach (var def in _applier.Catalog)
             {
                 var row = BuildRow(panel, def, y, index++);
                 _rows.Add(row);
-                y -= 50f;
+                y -= 46f;
             }
         }
 
@@ -244,7 +244,7 @@ namespace BillionCansFactory.UI
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(0f, y);
-            rect.sizeDelta = new Vector2(0f, 44f);
+            rect.sizeDelta = new Vector2(0f, 40f);
             var bg = rowGO.AddComponent<Image>();
             // Alternating row tint + hairline separator.
             bg.color = index % 2 == 0

@@ -13,7 +13,8 @@ namespace BillionCansFactory.Economy
         StorageCapacity,
         WorkerCount,
         WorkerSpeed,
-        WorkerCarry
+        WorkerCarry,
+        Cart
     }
 
     /// <summary>

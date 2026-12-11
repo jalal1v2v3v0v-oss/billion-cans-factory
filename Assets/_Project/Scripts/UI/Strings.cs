@@ -173,6 +173,7 @@ namespace BillionCansFactory.UI
             "hire_worker" => Arabic ? "توظيف عامل" : "Hire Worker",
             "worker_speed" => Arabic ? "سرعة العمال" : "Worker Speed",
             "worker_carry" => Arabic ? "حقائب العمال" : "Worker Bags",
+            "cart" => Arabic ? "عربة يد" : "Push Cart",
             _ => upgradeId,
         };
 
@@ -196,6 +197,8 @@ namespace BillionCansFactory.UI
                 $"+{def.effectPerLevel * 100f:F0}% سرعة العمال / مستوى"),
             UpgradeKind.WorkerCarry => T($"+{(int)def.effectPerLevel} cans per worker trip",
                 $"+{(int)def.effectPerLevel} علبة في كل رحلة عامل"),
+            UpgradeKind.Cart => T($"+{(int)def.effectPerLevel} carry capacity",
+                $"+{(int)def.effectPerLevel} سعة حمل"),
             _ => string.Empty,
         };
 
@@ -217,6 +220,28 @@ namespace BillionCansFactory.UI
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>
             T($"Bought {localizedName} Lv {level}.", $"تم شراء {localizedName} — مستوى {level}.");
+        /// <summary>Daily reward toast (round 3).</summary>
+        public static string DailyReward(long coins, int streak) =>
+            T($"Daily reward: +{coins} coins (day {streak})!",
+                $"مكافأة يومية: +{coins} عملة (اليوم {streak})!");
+
+        /// <summary>Achievement toast (round 3); name in logical order.</summary>
+        public static string Achievement(string localizedName, long reward) =>
+            T($"Achievement: {localizedName}! +{reward} coins.",
+                $"إنجاز: {localizedName}! +{reward} عملة.");
+
+        public static string AchievementName(string id) => id switch
+        {
+            "ach_process_100" => Arabic ? "عالج 100 علبة" : "Process 100 cans",
+            "ach_process_1000" => Arabic ? "عالج 1000 علبة" : "Process 1000 cans",
+            "ach_process_10000" => Arabic ? "عالج 10000 علبة" : "Process 10000 cans",
+            "ach_worker_1" => Arabic ? "أول عامل" : "First worker",
+            "ach_worker_5" => Arabic ? "طاقم كامل من 5 عمال" : "Full crew of 5",
+            "ach_all_yards" => Arabic ? "افتح كل الساحات" : "Open every yard",
+            "ach_rich" => Arabic ? "اجمع 5000 عملة" : "Hold 5000 coins",
+            _ => id,
+        };
+
         /// <summary>Offline earnings toast (round 2).</summary>
         public static string OfflineEarnings(long coins) =>
             T($"Your workers earned {coins} coins while you were away!",

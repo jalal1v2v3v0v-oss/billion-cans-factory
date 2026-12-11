@@ -92,6 +92,45 @@ namespace BillionCansFactory.Core
             return material;
         }
 
+        /// <summary>Shared textured material (round-3 graphics):
+        /// procedural ground/road/concrete textures on the Standard
+        /// template. Cached by texture + tint + tiling.</summary>
+        private static readonly Dictionary<string, Material> TexturedCache =
+            new Dictionary<string, Material>();
+        public static Material Textured(Texture2D texture, Color tint, float tiling)
+        {
+            string key = (texture != null ? texture.name : "none") +
+                tint.ToString() + tiling;
+            if (TexturedCache.TryGetValue(key, out Material cached) && cached != null)
+                return cached;
+            Material material = Tinted(tint);
+            if (material != null && texture != null)
+            {
+                material.mainTexture = texture;
+                material.mainTextureScale = new Vector2(tiling, tiling);
+            }
+            if (material != null) TexturedCache[key] = material;
+            return material;
+        }
+
+        /// <summary>Shared metallic material (can bodies, round 3):
+        /// Standard shader metallic/smoothness so cans catch light.</summary>
+        private static readonly Dictionary<Color, Material> MetallicCache =
+            new Dictionary<Color, Material>();
+        public static Material Metallic(Color color)
+        {
+            if (MetallicCache.TryGetValue(color, out Material cached) && cached != null)
+                return cached;
+            Material material = Tinted(color);
+            if (material != null)
+            {
+                material.SetFloat("_Metallic", 0.85f);
+                material.SetFloat("_Glossiness", 0.75f);
+                MetallicCache[color] = material;
+            }
+            return material;
+        }
+
         /// <summary>A fresh particle material tinted to colour, or null
         /// when no particle shader survived into the build (the caller
         /// then hides the particles instead of showing magenta).</summary>

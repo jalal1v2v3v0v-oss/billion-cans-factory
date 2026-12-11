@@ -98,6 +98,7 @@ namespace BillionCansFactory.World
             BuildWestYard();
             BuildWorkers();
             BuildDayNightAndAmbience();
+            BuildRound3Extras();
             BuildAutoSave();
             RestoreSaveIfRequested();
             GameEvents.RaiseGameStateChanged(GameState.Playing);
@@ -203,7 +204,14 @@ namespace BillionCansFactory.World
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.localScale = new Vector3(4f, 1f, 4f); // 40 x 40 m
-            SetColor(ground, new Color(0.52f, 0.5f, 0.33f));
+            // Round-3 graphics: procedural grass texture instead of
+            // one flat colour.
+            var groundRenderer = ground.GetComponent<MeshRenderer>();
+            if (groundRenderer != null)
+                groundRenderer.material = DefaultMaterial.Textured(
+                    NoiseTexture("grass", new Color(0.36f, 0.52f, 0.26f),
+                        new Color(0.5f, 0.62f, 0.32f), 1101),
+                    Color.white, 16f);
             // Build #11: the player fell straight through the ground on
             // the first frames and never came back (the factory appeared
             // above, the world vanished). A Plane's MeshCollider is
@@ -472,8 +480,10 @@ namespace BillionCansFactory.World
             // Dark strips: spawn -> factory, with branches to pile/kiosk.
             var asphalt = new Color(0.24f, 0.24f, 0.27f);
             var line = new Color(0.92f, 0.9f, 0.82f);
-            CreateBox("RoadMain", new Vector3(0f, 0.02f, -1f),
+            var roadMain = CreateBox("RoadMain", new Vector3(0f, 0.02f, -1f),
                 new Vector3(3f, 0.04f, 14f), asphalt, removeCollider: true);
+            ApplyTexture(roadMain, "asphalt",
+                new Color(0.2f, 0.2f, 0.23f), new Color(0.3f, 0.3f, 0.34f), 2202, 4f);
             CreateBox("RoadPile", new Vector3(-3f, 0.02f, -6f),
                 new Vector3(6f, 0.04f, 2.5f), asphalt, removeCollider: true);
             CreateBox("RoadKiosk", new Vector3(3f, 0.02f, -4f),
@@ -487,9 +497,68 @@ namespace BillionCansFactory.World
                     new Vector3(0.14f, 0.02f, 0.9f),
                     new Color(0.95f, 0.8f, 0.25f), removeCollider: true);
             // Concrete apron in front of the factory line.
-            CreateBox("FactoryApron", new Vector3(7f, 0.015f, -9.6f),
+            var apron = CreateBox("FactoryApron", new Vector3(7f, 0.015f, -9.6f),
                 new Vector3(24f, 0.03f, 3.4f), new Color(0.58f, 0.58f, 0.56f),
                 removeCollider: true);
+            ApplyTexture(apron, "concrete",
+                new Color(0.52f, 0.52f, 0.5f), new Color(0.64f, 0.64f, 0.62f), 3303, 10f);
+        }
+
+        // ---------- Procedural textures (round-3 graphics) ----------
+
+        private static readonly System.Collections.Generic.Dictionary<string, Texture2D>
+            TextureCache = new System.Collections.Generic.Dictionary<string, Texture2D>();
+
+        /// <summary>Tileable value-noise texture between two colours,
+        /// generated once and cached. Wrap-around sampling keeps the
+        /// tiling seamless.</summary>
+        private static Texture2D NoiseTexture(string name, Color a, Color b, int seed)
+        {
+            if (TextureCache.TryGetValue(name, out var cached) && cached != null)
+                return cached;
+            const int size = 128;
+            var rng = new System.Random(seed);
+            var grid = new float[17, 17];
+            for (int y = 0; y < 17; y++)
+                for (int x = 0; x < 17; x++)
+                    grid[x, y] = (float)rng.NextDouble();
+            for (int i = 0; i < 17; i++) { grid[16, i] = grid[0, i]; grid[i, 16] = grid[i, 0]; }
+            var texture = new Texture2D(size, size, TextureFormat.RGB24, true)
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear,
+            };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float gx = x / (float)size * 16f;
+                    float gy = y / (float)size * 16f;
+                    int x0 = (int)gx, y0 = (int)gy;
+                    float fx = gx - x0, fy = gy - y0;
+                    float v = Mathf.Lerp(
+                        Mathf.Lerp(grid[x0, y0], grid[x0 + 1, y0], fx),
+                        Mathf.Lerp(grid[x0, y0 + 1], grid[x0 + 1, y0 + 1], fx), fy);
+                    float speckle = ((x * 31 + y * 17 + seed) % 13) / 13f * 0.08f;
+                    pixels[y * size + x] = Color.Lerp(a, b, v) *
+                        (0.94f + speckle);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(true);
+            TextureCache[name] = texture;
+            return texture;
+        }
+
+        private static void ApplyTexture(GameObject go, string name,
+            Color a, Color b, int seed, float tiling)
+        {
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+                renderer.material = DefaultMaterial.Textured(
+                    NoiseTexture(name, a, b, seed), Color.white, tiling);
         }
 
         private void BuildScenery()
@@ -512,7 +581,7 @@ namespace BillionCansFactory.World
             CreateTree(new Vector3(-14f, 0f, -2f), 1.25f, 2);
             CreateTree(new Vector3(14f, 0f, 10f), 1.05f, 1);
             CreateTree(new Vector3(-10f, 0f, 12f), 0.9f, 0);
-            CreateTree(new Vector3(-13.5f, 0f, 8f), 1.15f, 2);
+            CreateTree(new Vector3(-16.5f, 0f, 11f), 1.15f, 2); // clear of West Yard pile
             CreateTree(new Vector3(3f, 0f, 11.5f), 1f, 0);
             CreatePine(new Vector3(-15f, 0f, -6f), 1.2f);
             CreatePine(new Vector3(15.5f, 0f, -5f), 1.05f);
@@ -555,6 +624,7 @@ namespace BillionCansFactory.World
 
             BuildPerimeterFence();
             ScatterRocksAndGrass();
+            ScatterFlowers();
             BuildClouds();
         }
 
@@ -758,6 +828,31 @@ namespace BillionCansFactory.World
                 new Vector3(1f, 0.95f, 1f) * scale, pine);
         }
 
+        /// <summary>Colourful flower dots on grassy edges (round 3).</summary>
+        private static void ScatterFlowers()
+        {
+            var rng = new System.Random(777123);
+            var petalColors = new[]
+            {
+                new Color(0.9f, 0.35f, 0.4f), new Color(0.95f, 0.8f, 0.3f),
+                new Color(0.95f, 0.95f, 0.95f), new Color(0.65f, 0.45f, 0.9f),
+            };
+            for (int i = 0; i < 70; i++)
+            {
+                float x = -17f + (float)rng.NextDouble() * 34f;
+                float z = -7f + (float)rng.NextDouble() * 20f;
+                // Keep roads and the factory apron clear.
+                if (Mathf.Abs(x) < 2.2f && z < 6f) continue;
+                if (z < -7.5f) continue;
+                CreatePrim("FlowerStem", PrimitiveType.Cylinder,
+                    new Vector3(x, 0.14f, z), new Vector3(0.035f, 0.14f, 0.035f),
+                    new Color(0.25f, 0.5f, 0.22f), castShadow: false);
+                CreatePrim("Flower", PrimitiveType.Sphere,
+                    new Vector3(x, 0.3f, z), new Vector3(0.16f, 0.12f, 0.16f),
+                    petalColors[rng.Next(petalColors.Length)], castShadow: false);
+            }
+        }
+
         private static void CreateLamp(Vector3 position)
         {
             var poleColor = new Color(0.18f, 0.19f, 0.22f);
@@ -929,6 +1024,38 @@ namespace BillionCansFactory.World
                     position + new Vector3(0f, size.y + 0.05f, 0f),
                     new Vector3(size.x + 0.14f, 0.1f, size.z + 0.14f), darkSteel,
                     removeCollider: true);
+                // Round 3: hazard stripe + pressure gauge + buttons.
+                for (int i = 0; i < 6; i++)
+                    CreateBox(displayName + "Hazard",
+                        position + new Vector3(
+                            -size.x * 0.42f + i * size.x * 0.168f,
+                            0.32f, size.z * 0.5f + 0.04f),
+                        new Vector3(size.x * 0.085f, 0.16f, 0.03f),
+                        i % 2 == 0 ? new Color(0.95f, 0.75f, 0.15f)
+                                   : new Color(0.12f, 0.12f, 0.14f),
+                        removeCollider: true);
+                CreatePrim(displayName + "Gauge", PrimitiveType.Cylinder,
+                    position + new Vector3(size.x * 0.3f, size.y * 0.72f,
+                        size.z * 0.5f + 0.06f),
+                    new Vector3(0.34f, 0.05f, 0.34f),
+                    new Color(0.92f, 0.92f, 0.9f),
+                    new Vector3(90f, 0f, 0f), castShadow: false);
+                CreatePrim(displayName + "GaugeNeedle", PrimitiveType.Cube,
+                    position + new Vector3(size.x * 0.3f, size.y * 0.72f,
+                        size.z * 0.5f + 0.1f),
+                    new Vector3(0.04f, 0.24f, 0.02f),
+                    new Color(0.85f, 0.2f, 0.15f),
+                    new Vector3(0f, 0f, 35f), castShadow: false);
+                CreatePrim(displayName + "ButtonGreen", PrimitiveType.Sphere,
+                    position + new Vector3(-size.x * 0.3f, size.y * 0.72f,
+                        size.z * 0.5f + 0.07f),
+                    new Vector3(0.17f, 0.17f, 0.17f),
+                    new Color(0.2f, 0.8f, 0.3f), castShadow: false);
+                CreatePrim(displayName + "ButtonRed", PrimitiveType.Sphere,
+                    position + new Vector3(-size.x * 0.14f, size.y * 0.72f,
+                        size.z * 0.5f + 0.07f),
+                    new Vector3(0.17f, 0.17f, 0.17f),
+                    new Color(0.85f, 0.2f, 0.18f), castShadow: false);
             }
 
             switch (displayName)
@@ -1094,6 +1221,8 @@ namespace BillionCansFactory.World
             // arms on the camera, driven by existing events/state.
             var hands = cameraGO.AddComponent<FirstPersonHands>();
             hands.Init(_controller, input, _inventory);
+            var cartView = playerGO.AddComponent<CartView>();
+            _cartView = cartView;
             playerGO.AddComponent<PlayerInteractor>();
             var dropHandler = playerGO.AddComponent<PlayerDropHandler>();
             dropHandler.SetPile(pile);
@@ -1103,6 +1232,7 @@ namespace BillionCansFactory.World
         }
 
         private PlayerInputReader _inputReader;
+        private CartView _cartView;
 
         private void BuildHUD()
         {
@@ -1126,6 +1256,7 @@ namespace BillionCansFactory.World
             var applierGO = new GameObject("UpgradeApplier");
             _applier = applierGO.AddComponent<UpgradeApplier>();
             _applier.BindPlayer(_inventory, _controller);
+            _applier.BindCart(_cartView);
             _applier.RegisterMachines(_factoryMachines);
         }
 
@@ -1380,6 +1511,19 @@ namespace BillionCansFactory.World
             if (coins <= 0) return;
             ServiceRegistry.Get<Wallet>()?.Add(coins);
             GameEvents.RaiseToast(Strings.OfflineEarnings(coins));
+        }
+
+        private void BuildRound3Extras()
+        {
+            var extrasGO = new GameObject("Round3Extras");
+            extrasGO.AddComponent<Round3Extras>();
+            var arrowGO = new GameObject("MissionArrow");
+            var arrow = arrowGO.AddComponent<MissionArrow>();
+            arrow.Init(_playerTransform, pilePosition, kioskPosition,
+                new Vector3(-2f, 0f, -10f),
+                new Vector3(10f, 0f, 4f),
+                new Vector3(15f, 0f, 0.5f),
+                new Vector3(-9f, 0f, 7f));
         }
 
         private void BuildWorkers()
@@ -1753,39 +1897,78 @@ namespace BillionCansFactory.World
         private static void DressPile(GameObject pileGO, int canCount, int seed,
             float pileRadius = 4f, float moundHeight = 2.2f)
         {
+            // Round 3: the pile read as a grey heap — dressing cans
+            // were tiny. Now each can is big, metallic, banded and
+            // bright, and there are half again as many, so the mound
+            // reads as a mountain of cans from across the yard.
             var rng = new System.Random(seed);
-            for (int i = 0; i < canCount; i++)
+            int total = canCount * 3 / 2;
+            for (int i = 0; i < total; i++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = pileRadius * Mathf.Sqrt(0.08f + 0.92f * (float)rng.NextDouble());
+                float r = pileRadius * Mathf.Sqrt(0.05f + 0.95f * (float)rng.NextDouble());
                 float dome = Mathf.Sqrt(Mathf.Max(0f,
                     1f - (r / pileRadius) * (r / pileRadius)));
-                float y = moundHeight * 0.35f + moundHeight * 0.5f * dome - 0.04f;
+                float y = moundHeight * 0.35f + moundHeight * 0.5f * dome - 0.02f;
                 var pos = new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r);
                 var tilt = new Vector3(
-                    (float)(rng.NextDouble() * 140.0 - 70.0),
+                    (float)(rng.NextDouble() * 160.0 - 80.0),
                     (float)(rng.NextDouble() * 360.0),
-                    (float)(rng.NextDouble() * 140.0 - 70.0));
-                float s = 0.85f + (float)rng.NextDouble() * 0.5f;
-                CreatePrim("PileCan", PrimitiveType.Cylinder, pos,
-                    new Vector3(0.17f * s, 0.12f * s, 0.17f * s),
-                    CanColors[rng.Next(CanColors.Length)], tilt,
-                    pileGO.transform, castShadow: false);
+                    (float)(rng.NextDouble() * 160.0 - 80.0));
+                float sc = 1.5f + (float)rng.NextDouble() * 0.9f;
+                DressCan(pileGO.transform, pos, tilt, sc, rng);
             }
             // A spill ring of cans around the base.
-            for (int i = 0; i < canCount / 3; i++)
+            for (int i = 0; i < total / 2; i++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = pileRadius + 0.2f + (float)rng.NextDouble() * pileRadius * 0.28f;
-                var pos = new Vector3(Mathf.Cos(angle) * r, 0.09f,
+                float r = pileRadius + 0.25f + (float)rng.NextDouble() * pileRadius * 0.3f;
+                var pos = new Vector3(Mathf.Cos(angle) * r, 0.14f,
                     Mathf.Sin(angle) * r);
                 var tilt = new Vector3(90f,
                     (float)(rng.NextDouble() * 360.0), 0f);
-                CreatePrim("SpillCan", PrimitiveType.Cylinder, pos,
-                    new Vector3(0.17f, 0.12f, 0.17f),
-                    CanColors[rng.Next(CanColors.Length)], tilt,
-                    pileGO.transform, castShadow: false);
+                DressCan(pileGO.transform, pos, tilt, 1.6f, rng);
             }
         }
+
+        /// <summary>One big banded can for pile dressing: metallic
+        /// body + coloured label band, collider-free.</summary>
+        private static void DressCan(Transform parent, Vector3 pos,
+            Vector3 tilt, float scale, System.Random rng)
+        {
+            Color body = CanColors[rng.Next(CanColors.Length)];
+            Color band = CanColors[rng.Next(CanColors.Length)];
+            var holder = new GameObject("PileCan").transform;
+            holder.SetParent(parent, false);
+            holder.localPosition = pos;
+            holder.localRotation = Quaternion.Euler(tilt);
+            var bodyGO = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            bodyGO.transform.SetParent(holder, false);
+            bodyGO.transform.localScale =
+                new Vector3(0.19f * scale, 0.26f * scale, 0.19f * scale);
+            var bodyCollider = bodyGO.GetComponent<Collider>();
+            if (bodyCollider != null) Destroy(bodyCollider);
+            var bodyRenderer = bodyGO.GetComponent<MeshRenderer>();
+            if (bodyRenderer != null)
+            {
+                bodyRenderer.material = DefaultMaterial.Metallic(body);
+                bodyRenderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            var bandGO = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            bandGO.transform.SetParent(holder, false);
+            bandGO.transform.localScale =
+                new Vector3(0.196f * scale, 0.11f * scale, 0.196f * scale);
+            var bandCollider = bandGO.GetComponent<Collider>();
+            if (bandCollider != null) Destroy(bandCollider);
+            var bandRenderer = bandGO.GetComponent<MeshRenderer>();
+            if (bandRenderer != null)
+            {
+                bandRenderer.material = DefaultMaterial.Metallic(band);
+                bandRenderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
     }
 }

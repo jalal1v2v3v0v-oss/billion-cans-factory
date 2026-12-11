@@ -23,7 +23,29 @@ namespace BillionCansFactory.Cans
             var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             body.name = "CanBody";
             body.transform.SetParent(transform, false);
-            body.transform.localScale = new Vector3(0.12f, 0.18f, 0.12f);
+            body.transform.localScale = new Vector3(0.17f, 0.24f, 0.17f);
+            // Label band + silver top so it reads as a can (round 3).
+            var band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            band.name = "CanBand";
+            band.transform.SetParent(transform, false);
+            band.transform.localScale = new Vector3(0.175f, 0.1f, 0.175f);
+            var bandCollider = band.GetComponent<Collider>();
+            if (bandCollider != null) Destroy(bandCollider);
+            var bandRenderer = band.GetComponent<MeshRenderer>();
+            if (bandRenderer != null)
+                bandRenderer.material = DefaultMaterial.Metallic(
+                    new Color(0.85f, 0.3f, 0.22f));
+            var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            top.name = "CanTop";
+            top.transform.SetParent(transform, false);
+            top.transform.localPosition = new Vector3(0f, 0.24f, 0f);
+            top.transform.localScale = new Vector3(0.15f, 0.02f, 0.15f);
+            var topCollider = top.GetComponent<Collider>();
+            if (topCollider != null) Destroy(topCollider);
+            var topRenderer = top.GetComponent<MeshRenderer>();
+            if (topRenderer != null)
+                topRenderer.material = DefaultMaterial.Metallic(
+                    new Color(0.82f, 0.84f, 0.88f));
             // The primitive brings a Collider we do not want: raycasts
             // must hit the pile, not individual decoration cans.
             var collider = body.GetComponent<Collider>();

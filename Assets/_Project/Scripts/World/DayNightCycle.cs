@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BillionCansFactory.Core;
 using UnityEngine;
 
 namespace BillionCansFactory.World
@@ -34,6 +35,7 @@ namespace BillionCansFactory.World
 
         private Light _sun;
         private Camera _camera;
+        private Transform _sunDisc;
         private float _phase = StartPhase;
 
         // Keyframes by sun height (-1 night .. 1 noon).
@@ -48,6 +50,22 @@ namespace BillionCansFactory.World
         {
             _sun = sun;
             _camera = camera;
+            // Visible sun disc (round-3 graphics): emissive sphere
+            // riding the same arc as the directional light.
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            disc.name = "SunDisc";
+            disc.transform.localScale = Vector3.one * 7f;
+            var collider = disc.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var renderer = disc.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.material = DefaultMaterial.Emissive(
+                    new Color(1f, 0.85f, 0.45f), 1.4f);
+                renderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            _sunDisc = disc.transform;
             Apply();
         }
 
@@ -101,6 +119,15 @@ namespace BillionCansFactory.World
             RenderSettings.ambientGroundColor = Color.Lerp(
                 new Color(0.08f, 0.08f, 0.1f),
                 new Color(0.42f, 0.36f, 0.26f), day);
+
+            if (_sunDisc != null)
+            {
+                float rad = angle * Mathf.Deg2Rad;
+                _sunDisc.position = new Vector3(
+                    -Mathf.Cos(rad) * 55f,
+                    Mathf.Sin(rad) * 55f, -70f);
+                _sunDisc.gameObject.SetActive(height > -0.08f);
+            }
 
             // Lamps fade in as the sun sets.
             float lampIntensity = Mathf.Lerp(1.35f, 0f,
