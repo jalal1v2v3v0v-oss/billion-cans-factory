@@ -177,8 +177,6 @@ namespace BillionCansFactory.World
         private void Refresh()
         {
             if (!_active || _bodyText == null) return;
-            if (_titleText != null)
-                _titleText.text = Strings.TutorialTitle;
             if (_skipText != null)
                 _skipText.text = Strings.Skip;
 
@@ -216,12 +214,32 @@ namespace BillionCansFactory.World
                     target = _kiosk;
                     break;
             }
-            string text = Strings.TutorialStep(
-                (int)_step + 1, StepCount, body);
-            if (text != _lastBody)
+            // Step counter rides the title; the body is the bare
+            // instruction so Arabic line-breaking stays clean.
+            if (_titleText != null)
+                _titleText.text = Strings.TutorialTitle +
+                    $" ({(int)_step + 1}/{StepCount})";
+            if (body != _lastBody)
             {
-                _lastBody = text;
-                _bodyText.text = text;
+                _lastBody = body;
+                if (Strings.Arabic)
+                {
+                    // Shaped Arabic is visual-order: Unity's own
+                    // wrap would put the sentence end on the first
+                    // line. Pre-break into lines and reverse their
+                    // order so it reads top-to-bottom correctly.
+                    _bodyText.alignment = TextAnchor.MiddleRight;
+                    _bodyText.horizontalOverflow =
+                        HorizontalWrapMode.Overflow;
+                    _bodyText.text = WrapVisual(body, BodyWidth);
+                }
+                else
+                {
+                    _bodyText.alignment = TextAnchor.MiddleLeft;
+                    _bodyText.horizontalOverflow =
+                        HorizontalWrapMode.Wrap;
+                    _bodyText.text = body;
+                }
             }
             if (_arrow != null) _arrow.OverrideTarget = target;
         }
@@ -249,39 +267,99 @@ namespace BillionCansFactory.World
             rootRect.offsetMax = Vector2.zero;
             root.AddComponent<SafeAreaFitter>();
 
-            // Bottom-centre card: joystick owns bottom-left, USE
-            // bottom-right, toast pill floats centre — this band
-            // (y ~150-260 at the 1280x720 reference) stays clear.
+            // Bottom-centre card: joystick owns bottom-left
+            // (x<=270), DROP/USE bottom-right (x>=966) at the
+            // 1280x720 reference, so a 640-wide centred card
+            // (x 320-960, y 149-267) stays clear of both; wider
+            // phones only widen the gaps. Layout inside, from the
+            // card's left edge: 16 pad + 460 body + 14 gap + 118
+            // Skip + 16 pad = 624 <= 640.
+            _font = font;
             _card = new GameObject("TutorialCard");
             _card.transform.SetParent(root.transform, false);
             var cardRect = _card.AddComponent<RectTransform>();
             cardRect.anchorMin = new Vector2(0.5f, 0f);
             cardRect.anchorMax = new Vector2(0.5f, 0f);
-            cardRect.anchoredPosition = new Vector2(0f, 205f);
-            cardRect.sizeDelta = new Vector2(640f, 112f);
+            cardRect.anchoredPosition = new Vector2(0f, 208f);
+            cardRect.sizeDelta = new Vector2(640f, 118f);
             var cardImage = _card.AddComponent<Image>();
             cardImage.color = new Color(0.05f, 0.07f, 0.10f, 0.82f);
             cardImage.raycastTarget = false; // never blocks look-drag
 
+            // Pivots match the anchors: with the default centre
+            // pivot these rects hung half their width left of the
+            // card (user screenshot 2026-12-11: body text escaped
+            // under the joystick).
             _titleText = Label(_card.transform, font, "TutorialTitle",
                 22, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(24f, -24f));
+                new Vector2(0f, 1f), new Vector2(16f, -6f));
+            var titleRect = _titleText.GetComponent<RectTransform>();
+            titleRect.pivot = new Vector2(0f, 1f);
+            titleRect.sizeDelta = new Vector2(BodyWidth, 28f);
             _titleText.color = UiStyle.CoinGoldLight;
             _titleText.fontStyle = FontStyle.Bold;
 
             _bodyText = Label(_card.transform, font, "TutorialBody",
-                26, TextAnchor.MiddleLeft,
-                new Vector2(0f, 0.5f), new Vector2(24f, -14f));
+                BodyFontSize, TextAnchor.MiddleLeft,
+                new Vector2(0f, 0f), new Vector2(16f, 10f));
             var bodyRect = _bodyText.GetComponent<RectTransform>();
-            bodyRect.sizeDelta = new Vector2(470f, 84f);
+            bodyRect.pivot = new Vector2(0f, 0f);
+            bodyRect.sizeDelta = new Vector2(BodyWidth, 72f);
             _bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _bodyText.verticalOverflow = VerticalWrapMode.Truncate;
+            _bodyText.lineSpacing = 1.05f;
 
             var skipGO = UiStyle.CreateButton(_card.transform, font,
                 "TutorialSkip", Strings.Skip, new Vector2(1f, 0.5f),
-                new Vector2(118f, 56f), new Vector2(-72f, 0f),
+                new Vector2(118f, 56f), new Vector2(-75f, 0f),
                 new Color(0.35f, 0.3f, 0.15f, 0.95f),
                 () => Finish(completed: false), 24);
             _skipText = skipGO.GetComponentInChildren<Text>();
+        }
+
+        private const float BodyWidth = 460f;
+        private const int BodyFontSize = 24;
+        private Font _font;
+
+        /// <summary>Break shaped (visual-order) Arabic into lines
+        /// fitting maxWidth, then reverse the line order: visual
+        /// word order runs end-of-sentence first, so the last
+        /// packed line is the sentence start and must render on
+        /// top. Widths measured from the real font.</summary>
+        private string WrapVisual(string visual, float maxWidth)
+        {
+            if (_font == null) return visual;
+            _font.RequestCharactersInTexture(visual, BodyFontSize);
+            float space = CharWidth(' ');
+            var lines = new System.Collections.Generic.List<string>();
+            string line = null;
+            float lineWidth = 0f;
+            foreach (string word in visual.Split(' '))
+            {
+                if (word.Length == 0) continue;
+                float w = 0f;
+                foreach (char c in word) w += CharWidth(c);
+                if (line != null && lineWidth + space + w > maxWidth)
+                {
+                    lines.Add(line);
+                    line = word;
+                    lineWidth = w;
+                }
+                else
+                {
+                    line = line == null ? word : line + " " + word;
+                    lineWidth += (lineWidth > 0f ? space : 0f) + w;
+                }
+            }
+            if (line != null) lines.Add(line);
+            lines.Reverse();
+            return string.Join("\n", lines);
+        }
+
+        private float CharWidth(char c)
+        {
+            return _font.GetCharacterInfo(c, out CharacterInfo info,
+                BodyFontSize) ? info.advance : BodyFontSize * 0.5f;
         }
 
         private static Text Label(Transform parent, Font font,

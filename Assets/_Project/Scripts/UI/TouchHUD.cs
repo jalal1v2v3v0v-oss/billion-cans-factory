@@ -576,15 +576,22 @@ namespace BillionCansFactory.UI
             _carriedText = Label(root, "CarriedText", 27, TextAnchor.MiddleLeft,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(64f, -70f));
 
-            _processedText = Label(root, "ProcessedText", 28, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f));
+            // Centre texts sit in the free band between the left
+            // coin/bag texts (end x~300) and the top-right buttons
+            // (start x772 at the 1280 reference): centred on x536,
+            // not screen centre — at screen centre the processed/
+            // level line slid under the Stats button (user
+            // screenshot 2026-12-11). Wider phones only widen the
+            // band (buttons anchor right, centre anchor moves out).
+            _processedText = Label(root, "ProcessedText", 26, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-104f, -28f));
             // Mission target icon: white/red/white concentric discs.
-            UiStyle.Disc(root, "MissionTarget", new Vector2(0.5f, 1f), new Vector2(-228f, -66f), 24f, Color.white);
-            UiStyle.Disc(root, "MissionTargetMid", new Vector2(0.5f, 1f), new Vector2(-228f, -66f), 16f,
+            UiStyle.Disc(root, "MissionTarget", new Vector2(0.5f, 1f), new Vector2(-332f, -66f), 24f, Color.white);
+            UiStyle.Disc(root, "MissionTargetMid", new Vector2(0.5f, 1f), new Vector2(-332f, -66f), 16f,
                 new Color(0.85f, 0.25f, 0.2f, 1f));
-            UiStyle.Disc(root, "MissionTargetDot", new Vector2(0.5f, 1f), new Vector2(-228f, -66f), 7f, Color.white);
+            UiStyle.Disc(root, "MissionTargetDot", new Vector2(0.5f, 1f), new Vector2(-332f, -66f), 7f, Color.white);
             _missionText = Label(root, "MissionText", 25, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(14f, -66f));
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-90f, -66f));
             _missionText.color = new Color(1f, 0.92f, 0.7f, 1f);
 
             // Goal text (left, under the progress bar) + machine status (centre).

@@ -520,10 +520,8 @@ namespace BillionCansFactory.UI
             T("Collect a few more cans from the heap for the factory line.",
               "اجمع بعض العلب الإضافية من الكومة لخط المصنع.");
         public static string TutorialFeed =>
-            T("Feed the cans into the Sorter — the line sorts, washes, " +
-              "dries, crushes, recycles and packs them.",
-              "أدخل العلب في الفرازة — الخط يفرز ويغسل ويجفف ويسحق " +
-              "ويدوّر ويعبّئ.");
+            T("Feed the cans into the Sorter and watch the line work.",
+              "أدخل العلب في الفرازة وشاهد الخط يعمل.");
         public static string TutorialShopEarn(long needed) =>
             T($"Earn {needed} coins by selling or feeding cans, then open " +
               "the Shop (top right).",
