@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using BillionCansFactory.Cans;
+using BillionCansFactory.Core;
+using BillionCansFactory.Factory;
 using BillionCansFactory.Machines;
 using UnityEngine;
 
@@ -45,6 +48,26 @@ namespace BillionCansFactory.Workers
         private SorterMachine _sorter;
         private float _speedMultiplier = 1f;
         private int _carryCapacity = WorkerAgent.BaseCarryCapacity;
+        private int _workerCount;
+        private int _operatorCount;
+        private readonly List<MachineBase> _machines =
+            new List<MachineBase>();
+
+        public static WorkerManager Instance { get; private set; }
+        public int WorkerCount => _workerCount;
+        public int OperatorCount => _operatorCount;
+        public int CarrierCount => Mathf.Max(0, _workerCount - _operatorCount);
+
+        private void Awake() => Instance = this;
+
+        /// <summary>Batch D: real machines (line order) operators can
+        /// be stationed at; conveyors excluded by the caller.</summary>
+        public void BindMachines(IEnumerable<MachineBase> machines)
+        {
+            _machines.Clear();
+            if (machines != null) _machines.AddRange(machines);
+            RefreshRoles();
+        }
 
         /// <summary>Round 2: the crew serves every yard pile; locked
         /// yards are skipped by the agents until opened.</summary>
@@ -63,6 +86,8 @@ namespace BillionCansFactory.Workers
         public void SetWorkerCount(int count)
         {
             count = Mathf.Clamp(count, 0, MaxWorkers);
+            _workerCount = count;
+            if (_operatorCount > count) _operatorCount = count;
             for (int i = 0; i < MaxWorkers; i++)
             {
                 if (i < count)
@@ -80,6 +105,60 @@ namespace BillionCansFactory.Workers
                     _agents[i].gameObject.SetActive(false);
                 }
             }
+            RefreshRoles();
+        }
+
+        /// <summary>Batch D: first N hired workers become operators
+        /// (stationed at machines in line order, +30% speed each);
+        /// the rest stay carriers. Persisted via SaveData.operatorCount
+        /// and mirrored to GameStats for shop/stats/offline earnings.</summary>
+        public void SetOperatorCount(int count)
+        {
+            _operatorCount = Mathf.Clamp(count, 0, _workerCount);
+            RefreshRoles();
+        }
+
+        private void RefreshRoles()
+        {
+            GameStats.OperatorCount = _operatorCount;
+            foreach (var machine in _machines)
+                if (machine != null) machine.OperatorBoost = 1f;
+            for (int i = 0; i < MaxWorkers; i++)
+            {
+                var agent = _agents[i];
+                if (agent == null) continue;
+                bool isOperator = i < _operatorCount && i < _workerCount;
+                Vector3 station = agent.transform.position;
+                Vector3 face = station + Vector3.forward;
+                if (isOperator && _machines.Count > 0)
+                {
+                    var machine = _machines[i % _machines.Count];
+                    Vector3 mp = machine.transform.position;
+                    // Stand in front of the machine (south side, clear
+                    // of the belt), slight lane offset per operator.
+                    station = mp + new Vector3((i - 2) * 0.35f, 0f, 1.55f);
+                    face = mp;
+                    machine.OperatorBoost += 0.3f;
+                }
+                agent.SetRole(isOperator, station, face);
+            }
+        }
+
+        /// <summary>Prestige reset: every worker stands down at once
+        /// (carried cans return to the pile through the counter).</summary>
+        public void ForceResetAll()
+        {
+            _operatorCount = 0;
+            foreach (var machine in _machines)
+                if (machine != null) machine.OperatorBoost = 1f;
+            foreach (var agent in _agents)
+            {
+                if (agent == null) continue;
+                agent.ForceReset();
+                agent.gameObject.SetActive(false);
+            }
+            _workerCount = 0;
+            GameStats.OperatorCount = 0;
         }
 
         /// <summary>Total cans in workers' hands (for the save file).</summary>
@@ -160,6 +239,7 @@ namespace BillionCansFactory.Workers
             agent.SetSpeedMultiplier(_speedMultiplier);
             agent.SetCarryCapacity(_carryCapacity);
             _agents[index] = agent;
+            RefreshRoles();
         }
     }
 }

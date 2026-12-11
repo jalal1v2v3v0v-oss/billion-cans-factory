@@ -62,6 +62,9 @@ namespace BillionCansFactory.World
         private Light _sun;
         private Camera _mainCamera;
         private SorterMachine _sorter;
+        private PackerMachine _packer;
+        private TruckSystem _truck;
+        private MobileSaveHandler _saveHandler;
         private WorkerManager _workers;
         private Transform _playerTransform;
         private SaveService _saveService;
@@ -100,6 +103,7 @@ namespace BillionCansFactory.World
             BuildEastYard();
             BuildWestYard();
             BuildWorkers();
+            BuildTruckDock();
             BuildDayNightAndAmbience();
             BuildRound3Extras();
             BuildAutoSave();
@@ -1114,6 +1118,7 @@ namespace BillionCansFactory.World
                 new Color(0.2f, 0.7f, 0.3f), 2f);
 
             _sorter = sorter;
+            _packer = packer;
             var graphGO = new GameObject("FactoryGraph");
             _factoryGraph = graphGO.AddComponent<FactoryGraph>();
             _factoryGraph.Link(sorter, conv1);
@@ -1509,6 +1514,7 @@ namespace BillionCansFactory.World
             var shopGO = new GameObject("ShopPanel");
             _shopPanel = shopGO.AddComponent<ShopPanel>();
             _shopPanel.Bind(_applier);
+            _shopPanel.OnPrestigeConfirmed = DoPrestige;
             // Opening the shop freezes movement until it closes.
             _shopPanel.OnVisibilityChanged = open => _controller?.SetMovementEnabled(!open);
             if (_hud != null)
@@ -1743,7 +1749,11 @@ namespace BillionCansFactory.World
         {
             if (data == null || data.savedAtUnixSeconds <= 0) return;
             var upgrades = ServiceRegistry.Get<UpgradeService>();
-            int workers = upgrades?.GetLevelById("hire_worker") ?? 0;
+            int hired = upgrades?.GetLevelById("hire_worker") ?? 0;
+            // Batch D: only carriers earn offline (operators boost
+            // machines, which are idle while the game is closed);
+            // prestige bonus applies like any other earnings.
+            int workers = System.Math.Max(0, hired - data.operatorCount);
             if (workers <= 0) return;
             long now = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             long elapsed = now - data.savedAtUnixSeconds;
@@ -1751,7 +1761,8 @@ namespace BillionCansFactory.World
             double minutes = System.Math.Min(elapsed, 8 * 3600) / 60.0;
             float speedScale = 1f + 0.15f *
                 (upgrades?.GetLevelById("worker_speed") ?? 0);
-            long coins = (long)(workers * 2.0 * speedScale * minutes);
+            long coins = (long)(workers * 2.0 * speedScale * minutes *
+                (1f + 0.1f * data.prestigeLevel));
             if (coins <= 0) return;
             ServiceRegistry.Get<Wallet>()?.Add(coins);
             GameEvents.RaiseToast(Strings.OfflineEarnings(coins));
@@ -1789,8 +1800,74 @@ namespace BillionCansFactory.World
             var workersGO = new GameObject("WorkerManager");
             var workers = workersGO.AddComponent<WorkerManager>();
             workers.Bind(_pile, _southPile, _eastPile, _westPile, _sorter);
+            // Batch D operators station at real machines in line
+            // order (conveyors excluded).
+            var realMachines = new List<MachineBase>();
+            foreach (var machine in _factoryMachines)
+                if (!(machine is ConveyorMachine)) realMachines.Add(machine);
+            workers.BindMachines(realMachines);
             _workers = workers;
             _applier?.BindWorkers(workers);
+        }
+
+        private void BuildTruckDock()
+        {
+            // Batch D loading dock + pallet storage + sales truck.
+            var dockGO = new GameObject("LoadingDockInteract");
+            dockGO.transform.position = new Vector3(12.5f, 0f, -3.9f);
+            var collider = dockGO.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, 1.1f, 0f);
+            collider.size = new Vector3(4.6f, 2.2f, 0.8f);
+            _truck = dockGO.AddComponent<TruckSystem>();
+            _truck.Bind(_packer);
+        }
+
+        /// <summary>Batch D prestige (confirmed in the shop dialog):
+        /// coins/upgrades/workers/zones/missions reset; the billion
+        /// counter is LIFETIME and never resets — the requirement is
+        /// 100,000 processed since the last prestige, tracked by
+        /// GameStats.ProcessedAtLastPrestige. Every can currently
+        /// collected/in transit (bag, workers, machines, storage)
+        /// returns to Remaining so the inventory equation holds.
+        /// Lifetime stats, daily quests and achievements stay.</summary>
+        private void DoPrestige()
+        {
+            var counter = ServiceRegistry.Get<CanCounterService>();
+            var wallet = ServiceRegistry.Get<Wallet>();
+            if (counter == null || wallet == null) return;
+            long progress = counter.Processed -
+                GameStats.ProcessedAtLastPrestige;
+            if (progress < GameStats.PrestigeRequirement) return;
+
+            _inventory?.TakeAll();
+            _workers?.ForceResetAll();
+            _truck?.ClearStorage();
+            foreach (var machine in _factoryMachines)
+                machine.RestoreBuffers(null, null);
+            counter.RegisterReturnedToWorld(
+                counter.Collected + counter.InTransit);
+
+            wallet.Restore(0);
+            ServiceRegistry.Get<UpgradeService>()?.RestoreLevels(
+                new Dictionary<string, int>());
+            ServiceRegistry.Get<UnlockService>()?.Restore(
+                new HashSet<string>());
+            _southGate?.RefreshState();
+            _eastGate?.RefreshState();
+            _westGate?.RefreshState();
+            _missionTracker?.RestoreFromSave(
+                new Dictionary<string, long>(),
+                new HashSet<string>(), string.Empty);
+            _applier?.ApplyAll();
+
+            GameStats.PrestigeLevel++;
+            GameStats.ProcessedAtLastPrestige = counter.Processed;
+            GameStats.OperatorCount = 0;
+            GameEvents.RaiseToast(
+                Strings.PrestigeDone(GameStats.PrestigeLevel));
+            AudioManager.PlayVictory();
+            Haptics.Play();
+            _saveHandler?.TryAutoSave("prestige");
         }
 
         private void BuildAutoSave()
@@ -1799,6 +1876,7 @@ namespace BillionCansFactory.World
             var handlerGO = new GameObject("MobileSaveHandler");
             var handler = handlerGO.AddComponent<MobileSaveHandler>();
             handler.SaveDataProvider = BuildSaveData;
+            _saveHandler = handler;
         }
 
         // ---------- Save / load ----------
@@ -1835,7 +1913,28 @@ namespace BillionCansFactory.World
                 totalEarned = GameStats.TotalEarned,
                 totalCollected = GameStats.TotalCollected,
                 playtimeSeconds = GameStats.PlaytimeSeconds,
+                prestigeLevel = GameStats.PrestigeLevel,
+                processedAtLastPrestige = GameStats.ProcessedAtLastPrestige,
+                operatorCount = _workers != null
+                    ? _workers.OperatorCount : GameStats.OperatorCount,
             };
+            // Batch D pallet storage (already inside inTransit).
+            if (_truck != null)
+            {
+                foreach (var batch in _truck.StorageSnapshot())
+                {
+                    data.storageBatches.Add(new SaveData.SaveMachineEntry
+                    {
+                        machineId = "storage",
+                        material = (int)batch.Material,
+                        state = (int)batch.State,
+                        quantity = batch.Quantity,
+                        quality = batch.Quality,
+                        isInput = false,
+                        counted = batch.Counted,
+                    });
+                }
+            }
 
             // JsonUtility skips Dictionary fields: mirror upgrade
             // levels + mission progress into serializable entry lists
@@ -1987,6 +2086,25 @@ namespace BillionCansFactory.World
             // Upgrades (Phase D): levels were restored above; apply them
             // now so speeds, capacity and prices match the save.
             _applier?.ApplyAll();
+
+            // Batch D: prestige + operator roles + pallet storage.
+            GameStats.PrestigeLevel = System.Math.Max(0, data.prestigeLevel);
+            GameStats.ProcessedAtLastPrestige =
+                System.Math.Max(0, data.processedAtLastPrestige);
+            _workers?.SetOperatorCount(
+                System.Math.Max(0, data.operatorCount));
+            if (_truck != null && data.storageBatches != null)
+            {
+                var stored = new List<ProcessingBatch>();
+                foreach (var entry in data.storageBatches)
+                {
+                    stored.Add(new ProcessingBatch(
+                        (CanMaterial)entry.material, (CanState)entry.state,
+                        entry.quantity, entry.quality)
+                    { Counted = entry.counted });
+                }
+                _truck.RestoreStorage(stored);
+            }
 
             // Yard gates: match the restored unlock state.
             _southGate?.RefreshState();

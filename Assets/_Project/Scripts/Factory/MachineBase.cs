@@ -53,8 +53,13 @@ namespace BillionCansFactory.Factory
         public int OutputCount => OutputPort?.Count ?? 0;
         public long BatchSize => batchSize;
 
+        /// <summary>Batch D operator boost: 1 + 30% per operator
+        /// stationed at this machine (WorkerManager owns the value).</summary>
+        public float OperatorBoost = 1f;
+
         private float EffectiveProcessingTime =>
-            processingTimeSeconds / Mathf.Max(0.1f, GlobalSpeedMultiplier);
+            processingTimeSeconds / Mathf.Max(0.1f,
+                GlobalSpeedMultiplier * OperatorBoost);
 
         /// <summary>Raise both port capacities by `extra` slots (Machine Capacity upgrade, Phase D).</summary>
         public void ApplyBufferCapacity(int extra)

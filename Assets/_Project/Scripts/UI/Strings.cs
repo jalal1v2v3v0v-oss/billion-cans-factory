@@ -100,6 +100,8 @@ namespace BillionCansFactory.UI
                 "Sell cans" => T(englishLabel, "بِع العلب"),
                 "Feed cans into sorter" => T(englishLabel, "أدخل العلب في الفرازة"),
                 "Sell packed cans" => T(englishLabel, "بِع العلب المعبأة"),
+                "Store packed cans" => T(englishLabel, "خزّن العلب المعبأة على منصات"),
+                "Call sales truck" => T(englishLabel, "استدعِ شاحنة البيع"),
                 _ => englishLabel,
             };
         }
@@ -110,6 +112,8 @@ namespace BillionCansFactory.UI
             "Sorter" => Arabic ? "الفرازة" : "Sorter",
             "Conveyor" => Arabic ? "الحزام" : "Conveyor",
             "Washer" => Arabic ? "الغسالة" : "Washer",
+            "Dryer" => Arabic ? "المجفف" : "Dryer",
+            "Recycle" => Arabic ? "التدوير" : "Recycle",
             "Crusher" => Arabic ? "الكسارة" : "Crusher",
             "Packer" => Arabic ? "المغلّفة" : "Packer",
             _ => englishName,
@@ -303,6 +307,71 @@ namespace BillionCansFactory.UI
         public static string QuestDone(long reward) =>
             T($"Daily quest complete! +{reward} coins.",
                 $"اكتملت مهمة يومية! +{reward} عملة.");
+
+        // ---------- Batch D: truck, worker types, prestige ----------
+        public static string StoredCans(long cans, long pallets, long stored) =>
+            T($"Stored {cans} cans. Pallets ready: {pallets} ({stored} cans in storage).",
+                $"تم تخزين {cans} علبة. المنصات الجاهزة: {pallets} ({stored} علبة في المخزون).");
+        public static string NothingToStore(long stored, long needed) =>
+            T($"No packed cans to store yet. Storage: {stored}/{needed} cans for one pallet.",
+                $"لا علب معبأة للتخزين بعد. المخزون: {stored}/{needed} علبة لمنصة واحدة.");
+        public static string TruckCalled =>
+            T("Sales truck called — it is on its way!",
+                "تم استدعاء شاحنة البيع — إنها في الطريق!");
+        public static string TruckArrived(long pallets) =>
+            T($"The sales truck arrived to load {pallets} pallet(s).",
+                $"وصلت شاحنة البيع لتحميل {pallets} منصة.");
+        public static string TruckSold(long pallets, long cans, long coins, long bonus) =>
+            T($"Truck bought {pallets} pallet(s) ({cans} cans) for {coins} coins (+{bonus} bonus)!",
+                $"اشترت الشاحنة {pallets} منصة ({cans} علبة) مقابل {coins} عملة (+{bonus} مكافأة)!");
+        public static string MakeOperator => T("Make Operator", "اجعله مشغّلاً");
+        public static string MakeCarrier => T("Make Carrier", "اجعله ناقلاً");
+        public static string Switch => T("Switch", "بدّل");
+        public static string OperatorEffect =>
+            T("Stationed at a machine: +30% its speed",
+                "يقف عند آلة: +30% سرعتها");
+        public static string CarrierEffect =>
+            T("Back to carrying cans from the piles",
+                "يعود لنقل العلب من الأكوام");
+        public static string WorkerMix(int operators, int carriers) =>
+            T($"Op {operators} / Car {carriers}",
+                $"مشغّل {operators} / ناقل {carriers}");
+        public static string NowOperator(int operators) =>
+            T($"Worker switched to operator ({operators} operator(s) now).",
+                $"أصبح العامل مشغّلاً ({operators} مشغّل الآن).");
+        public static string NowCarrier(int carriers) =>
+            T($"Worker switched to carrier ({carriers} carrier(s) now).",
+                $"أصبح العامل ناقلاً ({carriers} ناقل الآن).");
+        public static string PrestigeName => T("Prestige", "إعادة الاستثمار");
+        public static string PrestigeEffect(int level) =>
+            T($"+10% earnings forever (now +{level * 10}%)",
+                $"+10% أرباح للأبد (الآن +{level * 10}%)");
+        public static string PrestigeProgress(long progress, long target) =>
+            T($"{Num(progress)}/{Num(target)}", $"{Num(progress)}/{Num(target)}");
+        public static string PrestigeButton => T("Prestige", "استثمر");
+        public static string PrestigeTitle(int nextLevel) =>
+            T($"Prestige to level {nextLevel}?",
+                $"إعادة الاستثمار إلى المستوى {nextLevel}؟");
+        public static string PrestigeBody(int nextLevel) =>
+            T("Coins, upgrades, workers, zones and missions reset.\n" +
+              "Your billion progress, statistics and daily quests stay.\n" +
+              $"Permanent bonus becomes +{nextLevel * 10}% earnings, " +
+              "and a star is added to the Billion Monument.",
+              "تتصفر العملات والترقيات والعمال والمناطق والمهام.\n" +
+              "يبقى تقدمك نحو المليار وإحصائياتك ومهامك اليومية.\n" +
+              $"تصبح المكافأة الدائمة +{nextLevel * 10}% أرباح، " +
+              "وتُضاف نجمة إلى نصب المليار.");
+        public static string Confirm => T("Confirm", "تأكيد");
+        public static string Cancel => T("Cancel", "إلغاء");
+        public static string PrestigeDone(int level) =>
+            T($"Prestige level {level}! Earnings permanently +{level * 10}%.",
+                $"مستوى إعادة الاستثمار {level}! الأرباح +{level * 10}% للأبد.");
+        public static string StatPrestige(int level) =>
+            T($"Prestige: level {level} (+{level * 10}% earnings)",
+                $"إعادة الاستثمار: مستوى {level} (+{level * 10}% أرباح)");
+        public static string StatPallets(long pallets, long stored) =>
+            T($"Pallets in storage: {pallets} ({stored} cans)",
+                $"منصات في المخزون: {pallets} ({stored} علبة)");
 
         // ---------- Toasts ----------
         public static string Bought(string localizedName, int level) =>

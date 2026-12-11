@@ -45,18 +45,31 @@ namespace BillionCansFactory.Economy
                 _ => 1, // Mixed: sells cheap instead of staying stuck
             };
             if (state == CanState.Packed) basePrice += 1;
-            // Batch C Premium: value = contents x1.2 (V2.1 doc: NOT
-            // x10 — that double-counted the 10 cans in a cube).
-            float premiumFactor = state == CanState.Premium ? 1.2f : 1f;
             if (state == CanState.Crushed) basePrice += 0; // crushed adds value only when packed
             // Round-2 improvement: every non-rejected can sells for at
             // least 1 coin. Before, a dirty glass/plastic/mixed can
             // floored to 0 and stayed in the bag forever ("needs
             // sorting first") — pure friction in the early game.
             // Batch A: golden-can boost doubles sell prices for 30s.
-            long price = (long)(basePrice * premiumFactor
-                * UnityEngine.Mathf.Clamp01(quality)
-                * SellPriceMultiplier * GameStats.EarningsMultiplier);
+            // Batch D: EarningsMultiplier also carries the permanent
+            // prestige bonus (+10% per level).
+            float scale = UnityEngine.Mathf.Clamp01(quality)
+                * SellPriceMultiplier * GameStats.EarningsMultiplier;
+            long price = (long)(basePrice * scale);
+            if (state == CanState.Premium)
+            {
+                // Batch C: Premium value = contents x1.2 (V2.1 doc:
+                // NOT x10 — that double-counted the 10 cans in a
+                // cube). Batch D fix: that alone could price Premium
+                // BELOW Packed for the same batch (aluminum 2x1.2=2.4
+                // -> 2 vs packed 3), punishing the extra recycle
+                // step. Premium is now max(contents x1.2, packed
+                // value + 1) so it always wins. Billion counting is
+                // unchanged: once, at manufacture.
+                long packedValue = (long)((basePrice + 1) * scale);
+                long premiumValue = (long)(basePrice * 1.2f * scale);
+                price = System.Math.Max(packedValue + 1, premiumValue);
+            }
             return System.Math.Max(1, price);
         }
 

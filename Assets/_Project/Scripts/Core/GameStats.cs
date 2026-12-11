@@ -28,12 +28,25 @@ namespace BillionCansFactory.Core
         public static System.Action<long> OnEarned;
         public static System.Action<int, long, long> OnSold;
 
+        // Batch D: prestige (permanent +10% earnings per level,
+        // stacking additively) and operator-worker count. Persisted
+        // additively in SaveData; old saves load as 0. The billion
+        // counter itself is LIFETIME and never resets on prestige —
+        // ProcessedAtLastPrestige is the baseline the next prestige
+        // requirement (100,000 processed this run) is measured from.
+        public const long PrestigeRequirement = 100_000;
+        public static int PrestigeLevel;
+        public static long ProcessedAtLastPrestige;
+        public static int OperatorCount;
+        public static float PrestigeMultiplier => 1f + 0.1f * PrestigeLevel;
+
         private static float _goldenUntil = -1f;
 
         public static bool GoldenActive => Time.time < _goldenUntil;
         public static float GoldenRemaining =>
             Mathf.Max(0f, _goldenUntil - Time.time);
-        public static float EarningsMultiplier => GoldenActive ? 2f : 1f;
+        public static float EarningsMultiplier =>
+            (GoldenActive ? 2f : 1f) * PrestigeMultiplier;
 
         public static void ActivateGolden(float seconds) =>
             _goldenUntil = Time.time + seconds;

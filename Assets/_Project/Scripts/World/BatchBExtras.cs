@@ -103,6 +103,10 @@ namespace BillionCansFactory.World
         private readonly List<GameObject> _cubes = new List<GameObject>();
         private TextMesh _monumentCount;
         private long _lastShownProcessed = -1;
+        // Batch D: one gold star per prestige level (visual cap 10).
+        private readonly List<GameObject> _prestigeStars =
+            new List<GameObject>();
+        private int _lastShownPrestige = -1;
         private static readonly long[] Milestones =
             { 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000 };
         private readonly List<(GameObject go, Vector3 vel, float life)> _burst =
@@ -153,6 +157,7 @@ namespace BillionCansFactory.World
                 return;
             }
             _tick = 0.5f;
+            RefreshPrestigeStars();
             RefreshMonument();
             TickOrder(0.5f);
         }
@@ -419,6 +424,45 @@ namespace BillionCansFactory.World
                 new Color(1f, 0.82f, 0.25f));
             _monumentCount = MonumentSign(root.transform, "0",
                 new Vector3(0f, 0.95f, 1.55f), 52, Color.white);
+
+            // Prestige stars arc over the tower cap, hidden until
+            // earned. Each star: flattened gold centre + 5 spikes.
+            var gold = DefaultMaterial.Emissive(
+                new Color(1f, 0.8f, 0.2f), 0.95f);
+            for (int i = 0; i < 10; i++)
+            {
+                float angle = (i - 4.5f) * 0.32f;
+                var star = new GameObject("PrestigeStar" + i);
+                star.transform.SetParent(root.transform, false);
+                star.transform.localPosition = new Vector3(
+                    Mathf.Sin(angle) * 2.1f,
+                    7.55f + Mathf.Cos(angle) * 0.55f, 0.9f);
+                Part(star.transform, PrimitiveType.Sphere,
+                    Vector3.zero, new Vector3(0.3f, 0.3f, 0.12f),
+                    gold, false);
+                for (int spike = 0; spike < 5; spike++)
+                {
+                    float a = spike * Mathf.PI * 2f / 5f - Mathf.PI / 2f;
+                    var tip = Part(star.transform, PrimitiveType.Cube,
+                        new Vector3(Mathf.Cos(a) * 0.24f,
+                            -Mathf.Sin(a) * 0.24f, 0f),
+                        new Vector3(0.13f, 0.34f, 0.1f), gold, false);
+                    tip.transform.localRotation =
+                        Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg + 90f);
+                }
+                star.SetActive(false);
+                _prestigeStars.Add(star);
+            }
+        }
+
+        private void RefreshPrestigeStars()
+        {
+            int level = GameStats.PrestigeLevel;
+            if (level == _lastShownPrestige) return;
+            _lastShownPrestige = level;
+            for (int i = 0; i < _prestigeStars.Count; i++)
+                if (_prestigeStars[i].activeSelf != i < level)
+                    _prestigeStars[i].SetActive(i < level);
         }
 
         private static Mesh _cubeMesh;

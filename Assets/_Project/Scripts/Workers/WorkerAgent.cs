@@ -39,7 +39,20 @@ namespace BillionCansFactory.Workers
             public Vector3 Mid;
         }
 
-        private enum State { ToPile, Loading, ToSorter, Depositing, Waiting }
+        private enum State { ToPile, Loading, ToSorter, Depositing, Waiting,
+            ToStation, Operating }
+
+        // Batch D worker types: carrier (default, existing loop) or
+        // operator (stationed beside a machine, +30% its speed via
+        // WorkerManager). Role switches requested while carrying are
+        // deferred until the hands are empty, so cans never strand.
+        public bool IsOperator { get; private set; }
+        private bool _pendingOperator;
+        private bool _hasPendingRole;
+        private Vector3 _stationPos;
+        private Vector3 _stationFace;
+        private GameObject _vest;
+        private GameObject _hardHat;
 
         private Route[] _routes;
         private int _routeIndex;
@@ -123,6 +136,56 @@ namespace BillionCansFactory.Workers
         public void SetSpeedMultiplier(float multiplier) =>
             _speedMultiplier = Mathf.Max(0.1f, multiplier);
 
+        /// <summary>Batch D: assign carrier/operator role. Operators
+        /// walk to their machine station and work there; carriers run
+        /// the pile loop. Deferred while carrying.</summary>
+        public void SetRole(bool isOperator, Vector3 stationPos,
+            Vector3 stationFace)
+        {
+            _stationPos = stationPos;
+            _stationFace = stationFace;
+            if (_carriedCount > 0 && isOperator != IsOperator)
+            {
+                _pendingOperator = isOperator;
+                _hasPendingRole = true;
+                return;
+            }
+            ApplyRole(isOperator);
+        }
+
+        private void ApplyRole(bool isOperator)
+        {
+            _hasPendingRole = false;
+            IsOperator = isOperator;
+            if (_vest != null) _vest.SetActive(isOperator);
+            if (_hardHat != null) _hardHat.SetActive(isOperator);
+            if (isOperator)
+            {
+                _state = State.ToStation;
+            }
+            else if (_state == State.ToStation || _state == State.Operating)
+            {
+                PickNextRoute();
+                _state = State.ToPile;
+                _viaMid = true;
+            }
+        }
+
+        /// <summary>Prestige reset: drop carried cans logically (the
+        /// counter returns them to the pile) and stand down.</summary>
+        public void ForceReset()
+        {
+            _carriedCount = 0;
+            _fedThisTrip = 0;
+            _hasPendingRole = false;
+            IsOperator = false;
+            if (_vest != null) _vest.SetActive(false);
+            if (_hardHat != null) _hardHat.SetActive(false);
+            _state = State.ToPile;
+            _viaMid = true;
+            transform.position = _sorterStand;
+        }
+
         private void Update()
         {
             float dt = Time.deltaTime;
@@ -190,7 +253,23 @@ namespace BillionCansFactory.Workers
                     _timer -= dt;
                     if (_timer <= 0f) { _state = State.Loading; _timer = 0.4f; }
                     break;
+
+                case State.ToStation:
+                    moving = MoveTowards(_stationPos, dt);
+                    if (!moving) _state = State.Operating;
+                    break;
+
+                case State.Operating:
+                    // Stationed at the machine: face it and work the
+                    // controls (arm pose handled in Animate).
+                    FaceTowards(_stationFace, dt);
+                    break;
             }
+
+            // Deferred role switch lands once hands are empty.
+            if (_hasPendingRole && _carriedCount == 0 &&
+                _state == State.ToPile)
+                ApplyRole(_pendingOperator);
 
             Animate(dt, moving);
         }
@@ -202,7 +281,9 @@ namespace BillionCansFactory.Workers
         {
             if (_sorter == null) { _timer = 0.6f; return false; }
 
-            for (int m = 0; m < 4 && _carriedCount > 0; m++)
+            // All 6 materials (Batch C added coloured/damaged; the old
+            // m < 4 loop stranded them in workers' hands forever).
+            for (int m = 0; m < 6 && _carriedCount > 0; m++)
             {
                 var material = (CanMaterial)m;
                 int count = 0;
@@ -278,9 +359,11 @@ namespace BillionCansFactory.Workers
             float bob = moving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.07f : 0f;
             _body.localPosition = new Vector3(0f, bob, 0f);
 
+            bool operating = _state == State.Operating;
             _armPose = Mathf.MoveTowards(_armPose,
-                _carriedCount > 0 ? 1f : 0f, dt * 4f);
-            float swing = moving ? Mathf.Sin(_walkPhase) * 32f : 0f;
+                _carriedCount > 0 || operating ? 1f : 0f, dt * 4f);
+            float swing = moving ? Mathf.Sin(_walkPhase) * 32f
+                : operating ? Mathf.Sin(Time.time * 6f) * 14f : 0f;
             float hold = -68f; // arms raised forward, holding the stack
             float armAngle = Mathf.Lerp(swing, hold, _armPose);
             float armAngleOther = Mathf.Lerp(-swing, hold, _armPose);
@@ -363,6 +446,27 @@ namespace BillionCansFactory.Workers
                 new Vector3(0.17f, 0.12f, 0.17f),
                 new Color(0.2f, 0.45f, 0.8f), _carryStack.transform);
             _carryStack.SetActive(false);
+
+            // Batch D operator kit: hi-vis vest + yellow hard hat,
+            // shown only while this worker is an operator.
+            _vest = new GameObject("OperatorVest");
+            _vest.transform.SetParent(_body, false);
+            Part(PrimitiveType.Cube, new Vector3(0f, 1.16f, 0f),
+                new Vector3(0.58f, 0.52f, 0.44f),
+                new Color(0.85f, 0.95f, 0.15f), _vest.transform);
+            Part(PrimitiveType.Cube, new Vector3(0f, 1.16f, 0f),
+                new Vector3(0.6f, 0.1f, 0.46f),
+                new Color(0.75f, 0.78f, 0.82f), _vest.transform);
+            _vest.SetActive(false);
+            _hardHat = new GameObject("OperatorHardHat");
+            _hardHat.transform.SetParent(_body, false);
+            Part(PrimitiveType.Sphere, new Vector3(0f, 1.94f, 0f),
+                new Vector3(0.52f, 0.3f, 0.52f),
+                new Color(0.98f, 0.8f, 0.1f), _hardHat.transform);
+            Part(PrimitiveType.Cylinder, new Vector3(0f, 1.88f, 0f),
+                new Vector3(0.56f, 0.04f, 0.56f),
+                new Color(0.98f, 0.8f, 0.1f), _hardHat.transform);
+            _hardHat.SetActive(false);
             BuildAuraIcon();
         }
 

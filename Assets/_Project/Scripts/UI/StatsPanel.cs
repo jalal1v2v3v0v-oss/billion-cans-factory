@@ -21,7 +21,7 @@ namespace BillionCansFactory.UI
         private GameObject _root;
         private Font _font;
         private Text _titleText;
-        private readonly Text[] _lines = new Text[10]; // +3 daily quests (Batch B)
+        private readonly Text[] _lines = new Text[12]; // +3 quests (B), +prestige/pallets (D)
 
         private void Awake() => BuildUI();
 
@@ -66,6 +66,10 @@ namespace BillionCansFactory.UI
                 Strings.StatWorkers(upgrades?.GetLevelById("hire_worker") ?? 0),
                 Strings.StatPlaytime(hms),
                 Strings.StatGoal(pct.ToString("F6")),
+                Strings.StatPrestige(GameStats.PrestigeLevel),
+                Strings.StatPallets(
+                    World.TruckSystem.Instance?.FullPallets ?? 0,
+                    World.TruckSystem.Instance?.StoredCans ?? 0),
                 questLines[0], questLines[1], questLines[2],
             };
             for (int i = 0; i < _lines.Length && i < values.Length; i++)
@@ -119,7 +123,7 @@ namespace BillionCansFactory.UI
                 new Vector2(1f, 1f), new Vector2(70f, 60f), new Vector2(-50f, -40f),
                 new Color(0.5f, 0.2f, 0.2f, 0.95f), Close);
 
-            float y = -140f;
+            float y = -122f;
             for (int i = 0; i < _lines.Length; i++)
             {
                 var bg = UiStyle.Panel(panel.transform, "RowBg" + i,
@@ -127,12 +131,12 @@ namespace BillionCansFactory.UI
                     i % 2 == 0
                         ? new Color(1f, 1f, 1f, 0.07f)
                         : new Color(1f, 1f, 1f, 0.02f));
-                bg.offsetMin = new Vector2(16f, y - 28f);
-                bg.offsetMax = new Vector2(-16f, y + 28f);
-                _lines[i] = Label(panel.transform, "StatLine" + i, 27,
+                bg.offsetMin = new Vector2(16f, y - 24f);
+                bg.offsetMax = new Vector2(-16f, y + 24f);
+                _lines[i] = Label(panel.transform, "StatLine" + i, 25,
                     TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(44f, y));
-                y -= 60f;
+                y -= 52f;
             }
             _root.SetActive(false);
         }

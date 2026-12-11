@@ -36,6 +36,16 @@ namespace BillionCansFactory.Save
         public long totalCollected;
         public double playtimeSeconds;
 
+        // Batch D (additive; old saves load 0/empty): prestige level
+        // + processed-baseline for the next prestige, operator-worker
+        // count, and packed/premium batches stored on pallets at the
+        // loading dock (already inside inTransit — restoring them
+        // must not move any counter).
+        public int prestigeLevel;
+        public long processedAtLastPrestige;
+        public int operatorCount;
+        public List<SaveMachineEntry> storageBatches = new List<SaveMachineEntry>();
+
         // Player
         public float[] playerPosition = new float[3];
         public List<SaveCanEntry> carriedCans = new List<SaveCanEntry>();

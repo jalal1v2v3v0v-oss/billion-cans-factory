@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using BillionCansFactory.Audio;
 using BillionCansFactory.Core;
+using BillionCansFactory.Cans;
 using BillionCansFactory.Economy;
+using BillionCansFactory.Workers;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,6 +33,20 @@ namespace BillionCansFactory.UI
         private Text _balanceText;
         private readonly List<Row> _rows = new List<Row>();
         private Font _font;
+
+        // Batch D special rows (worker types + prestige) and the
+        // prestige confirmation dialog. Prestige itself is executed
+        // by GameplayBootstrap through this callback (it owns the
+        // gates/machines/inventory the reset touches).
+        public System.Action OnPrestigeConfirmed;
+        private Row _operatorRow;
+        private Row _carrierRow;
+        private Row _prestigeRow;
+        private GameObject _prestigeDialog;
+        private Text _prestigeTitle;
+        private Text _prestigeBody;
+        private Text _prestigeConfirmText;
+        private Text _prestigeCancelText;
 
         private class Row
         {
@@ -73,6 +89,7 @@ namespace BillionCansFactory.UI
                 if (row.EffectText != null) row.EffectText.text = Strings.UpgradeEffect(row.Definition);
                 if (row.BuyText != null) row.BuyText.text = Strings.Buy;
             }
+            RefreshSpecialRows();
             Refresh();
         }
 
@@ -132,12 +149,128 @@ namespace BillionCansFactory.UI
                         ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
                         : new Color(0.32f, 0.33f, 0.36f, 0.95f));
             }
+            RefreshSpecialRows();
+        }
+
+        /// <summary>Batch D rows: switch one worker carrier&lt;-&gt;operator
+        /// (free, instant; a carrying worker switches after depositing)
+        /// and Prestige (enabled at 100,000 processed this run, opens
+        /// the confirmation dialog — V2.1: confirm only zones/prestige).</summary>
+        private void RefreshSpecialRows()
+        {
+            var workers = WorkerManager.Instance;
+            int operators = workers?.OperatorCount ?? GameStats.OperatorCount;
+            int carriers = workers?.CarrierCount ?? 0;
+            if (_operatorRow != null)
+            {
+                _operatorRow.NameText.text = Strings.MakeOperator;
+                _operatorRow.EffectText.text = Strings.OperatorEffect;
+                _operatorRow.LevelText.text =
+                    Strings.WorkerMix(operators, carriers);
+                _operatorRow.CostText.text = string.Empty;
+                _operatorRow.BuyText.text = Strings.Switch;
+                bool can = carriers > 0;
+                _operatorRow.BuyButton.interactable = can;
+                UiStyle.SetButtonColor(_operatorRow.BuyGO, can
+                    ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
+                    : new Color(0.32f, 0.33f, 0.36f, 0.95f));
+            }
+            if (_carrierRow != null)
+            {
+                _carrierRow.NameText.text = Strings.MakeCarrier;
+                _carrierRow.EffectText.text = Strings.CarrierEffect;
+                _carrierRow.LevelText.text =
+                    Strings.WorkerMix(operators, carriers);
+                _carrierRow.CostText.text = string.Empty;
+                _carrierRow.BuyText.text = Strings.Switch;
+                bool can = operators > 0;
+                _carrierRow.BuyButton.interactable = can;
+                UiStyle.SetButtonColor(_carrierRow.BuyGO, can
+                    ? new Color(0.15f, 0.55f, 0.25f, 0.95f)
+                    : new Color(0.32f, 0.33f, 0.36f, 0.95f));
+            }
+            if (_prestigeRow != null)
+            {
+                var counter = ServiceRegistry.Get<CanCounterService>();
+                long progress = System.Math.Max(0,
+                    (counter?.Processed ?? 0) -
+                    GameStats.ProcessedAtLastPrestige);
+                bool ready = progress >= GameStats.PrestigeRequirement;
+                _prestigeRow.NameText.text = Strings.PrestigeName;
+                _prestigeRow.EffectText.text =
+                    Strings.PrestigeEffect(GameStats.PrestigeLevel);
+                _prestigeRow.LevelText.text =
+                    Strings.Level(GameStats.PrestigeLevel, GameStats.PrestigeLevel);
+                _prestigeRow.CostText.text = Strings.PrestigeProgress(
+                    System.Math.Min(progress, GameStats.PrestigeRequirement),
+                    GameStats.PrestigeRequirement);
+                _prestigeRow.CostText.color = ready
+                    ? UiStyle.CoinGoldLight
+                    : new Color(0.95f, 0.45f, 0.4f, 1f);
+                _prestigeRow.BuyText.text = Strings.PrestigeButton;
+                _prestigeRow.BuyButton.interactable = ready;
+                UiStyle.SetButtonColor(_prestigeRow.BuyGO, ready
+                    ? new Color(0.55f, 0.42f, 0.12f, 0.95f)
+                    : new Color(0.32f, 0.33f, 0.36f, 0.95f));
+            }
+        }
+
+        private void SwitchWorker(bool toOperator)
+        {
+            var workers = WorkerManager.Instance;
+            if (workers == null) return;
+            if (toOperator && workers.CarrierCount > 0)
+            {
+                workers.SetOperatorCount(workers.OperatorCount + 1);
+                GameEvents.RaiseToast(
+                    Strings.NowOperator(workers.OperatorCount));
+            }
+            else if (!toOperator && workers.OperatorCount > 0)
+            {
+                workers.SetOperatorCount(workers.OperatorCount - 1);
+                GameEvents.RaiseToast(
+                    Strings.NowCarrier(workers.CarrierCount));
+            }
+            else
+            {
+                AudioManager.PlayError();
+                return;
+            }
+            AudioManager.PlayClick();
+            Haptics.Play();
+            RefreshSpecialRows();
+        }
+
+        private void OpenPrestigeDialog()
+        {
+            if (_prestigeDialog == null) return;
+            int next = GameStats.PrestigeLevel + 1;
+            _prestigeTitle.text = Strings.PrestigeTitle(next);
+            _prestigeBody.text = Strings.PrestigeBody(next);
+            _prestigeConfirmText.text = Strings.Confirm;
+            _prestigeCancelText.text = Strings.Cancel;
+            _prestigeDialog.SetActive(true);
+            AudioManager.PlayClick();
+        }
+
+        private void ClosePrestigeDialog()
+        {
+            if (_prestigeDialog != null) _prestigeDialog.SetActive(false);
+            AudioManager.PlayClick();
+        }
+
+        private void ConfirmPrestige()
+        {
+            if (_prestigeDialog != null) _prestigeDialog.SetActive(false);
+            OnPrestigeConfirmed?.Invoke();
+            Refresh();
         }
 
         private void Buy(Row row)
         {
             if (_applier == null || _upgrades == null) return;
             var def = row.Definition;
+            if (def == null) return; // special rows have own handlers
             if (!_upgrades.TryBuy(def))
             {
                 GameEvents.RaiseToast("Not enough coins.");
@@ -224,28 +357,94 @@ namespace BillionCansFactory.UI
             var panel = _root.transform.Find("Panel");
             if (panel == null) return;
 
-            // 10 upgrade lines (round 3 added the cart): compact
-            // rows under the 80px header so the whole catalog fits the
-            // 580px panel (last row bottom = -98 - 9*46 - 20 = -532).
-            float y = -98f;
+            // 10 upgrade lines + Batch D special rows (make operator,
+            // make carrier, prestige): 13 compact rows under the 80px
+            // header fit the 580px panel
+            // (last row bottom = -94 - 12*38 - 17 = -567).
+            float y = -94f;
             int index = 0;
             foreach (var def in _applier.Catalog)
             {
                 var row = BuildRow(panel, def, y, index++);
                 _rows.Add(row);
-                y -= 46f;
+                y -= 38f;
             }
+            _operatorRow = BuildSpecialRow(panel, y, index++,
+                () => SwitchWorker(true));
+            y -= 38f;
+            _carrierRow = BuildSpecialRow(panel, y, index++,
+                () => SwitchWorker(false));
+            y -= 38f;
+            _prestigeRow = BuildSpecialRow(panel, y, index,
+                OpenPrestigeDialog);
+            BuildPrestigeDialog();
+            RefreshSpecialRows();
+        }
+
+        private Row BuildSpecialRow(Transform panel, float y, int index,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            var row = BuildRow(panel, null, y, index);
+            row.BuyButton.onClick.RemoveAllListeners();
+            row.BuyButton.onClick.AddListener(onClick);
+            return row;
+        }
+
+        private void BuildPrestigeDialog()
+        {
+            var canvas = _root.transform.parent;
+            _prestigeDialog = new GameObject("PrestigeDialog");
+            _prestigeDialog.transform.SetParent(canvas, false);
+            var rect = _prestigeDialog.AddComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            _prestigeDialog.AddComponent<Image>().color =
+                new Color(0f, 0f, 0f, 0.75f);
+            _prestigeDialog.AddComponent<SafeAreaFitter>();
+
+            var panel = new GameObject("Panel");
+            panel.transform.SetParent(_prestigeDialog.transform, false);
+            var panelRect = panel.AddComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+            panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRect.sizeDelta = new Vector2(820f, 420f);
+            panelRect.anchoredPosition = Vector2.zero;
+            panel.AddComponent<Image>().color = UiStyle.PanelDark;
+            UiStyle.AccentLine(panel.transform, 84f);
+
+            _prestigeTitle = Label(panel.transform, "Title", 36,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -44f));
+            _prestigeTitle.fontStyle = FontStyle.Bold;
+            _prestigeTitle.color = UiStyle.CoinGoldLight;
+            _prestigeBody = Label(panel.transform, "Body", 27,
+                TextAnchor.MiddleCenter, new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f), new Vector2(0f, -190f));
+
+            var confirm = ActionButton(panel.transform, "ConfirmButton",
+                "Confirm", new Vector2(0.5f, 0f), new Vector2(260f, 72f),
+                new Vector2(-160f, 64f),
+                new Color(0.55f, 0.42f, 0.12f, 0.95f), ConfirmPrestige);
+            _prestigeConfirmText = confirm.GetComponentInChildren<Text>();
+            var cancel = ActionButton(panel.transform, "CancelButton",
+                "Cancel", new Vector2(0.5f, 0f), new Vector2(260f, 72f),
+                new Vector2(160f, 64f),
+                new Color(0.32f, 0.33f, 0.36f, 0.95f), ClosePrestigeDialog);
+            _prestigeCancelText = cancel.GetComponentInChildren<Text>();
+            _prestigeDialog.SetActive(false);
         }
 
         private Row BuildRow(Transform panel, UpgradeDefinition def, float y, int index)
         {
-            var rowGO = new GameObject("Row_" + def.upgradeId);
+            var rowGO = new GameObject("Row_" + (def != null ? def.upgradeId : "special" + index));
             rowGO.transform.SetParent(panel, false);
             var rect = rowGO.AddComponent<RectTransform>();
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(0f, y);
-            rect.sizeDelta = new Vector2(0f, 40f);
+            rect.sizeDelta = new Vector2(0f, 34f);
             var bg = rowGO.AddComponent<Image>();
             // Alternating row tint + hairline separator.
             bg.color = index % 2 == 0
@@ -259,13 +458,15 @@ namespace BillionCansFactory.UI
             separator.offsetMax = new Vector2(-16f, 2f);
 
             var row = new Row { Definition = def };
-            var name = Label(rowGO.transform, "Name", 28, TextAnchor.MiddleLeft,
+            var name = Label(rowGO.transform, "Name", 26, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f));
-            name.text = Strings.UpgradeNameDisplay(def.upgradeId);
+            name.text = def != null
+                ? Strings.UpgradeNameDisplay(def.upgradeId) : string.Empty;
             row.NameText = name;
-            var effect = Label(rowGO.transform, "Effect", 22, TextAnchor.MiddleLeft,
+            var effect = Label(rowGO.transform, "Effect", 20, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(300f, 0f));
-            effect.text = Strings.UpgradeEffect(def);
+            effect.text = def != null
+                ? Strings.UpgradeEffect(def) : string.Empty;
             row.EffectText = effect;
 
             row.LevelText = Label(rowGO.transform, "Level", 24, TextAnchor.MiddleCenter,
@@ -273,7 +474,7 @@ namespace BillionCansFactory.UI
             row.CostText = Label(rowGO.transform, "Cost", 24, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(260f, 0f));
             var buy = ActionButton(rowGO.transform, "BuyButton", "Buy", new Vector2(1f, 0.5f),
-                new Vector2(150f, 44f), new Vector2(-90f, 0f),
+                new Vector2(150f, 36f), new Vector2(-90f, 0f),
                 new Color(0.15f, 0.55f, 0.25f, 0.95f), () => Buy(row));
             row.BuyGO = buy;
             row.BuyButton = buy.GetComponent<Button>();
