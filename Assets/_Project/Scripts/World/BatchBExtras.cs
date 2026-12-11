@@ -257,9 +257,7 @@ namespace BillionCansFactory.World
                 (int)CanMaterial.Coloured }; // Batch C
             _orderMaterial = materials[UnityEngine.Random.Range(0, materials.Length)];
             _orderTarget = 15 + 5 * UnityEngine.Random.Range(0, 4); // 15..30
-            long basePrice = _orderMaterial == (int)CanMaterial.Aluminum
-                || _orderMaterial == (int)CanMaterial.Coloured ? 2 : 1;
-            _orderReward = _orderTarget * basePrice * 2; // +sale ≈ x3 total
+            _orderReward = OrderReward(_orderMaterial, _orderTarget);
             _orderProgress = 0;
             _orderLeft = OrderDeadline;
             _orderActive = true;
@@ -268,6 +266,15 @@ namespace BillionCansFactory.World
             GameEvents.RaiseToast(Strings.OrderNew(
                 Strings.MaterialName(_orderMaterial), _orderTarget, _orderReward));
             AudioManager.PlayClick();
+        }
+
+        /// <summary>Special-order bonus: 2x base value per can
+        /// (+ the sale itself ≈ x3 total). Self-test checks this.</summary>
+        public static long OrderReward(int material, long target)
+        {
+            long basePrice = material == (int)CanMaterial.Aluminum
+                || material == (int)CanMaterial.Coloured ? 2 : 1;
+            return target * basePrice * 2;
         }
 
         private int _lastCardSecond = -1;

@@ -111,14 +111,7 @@ namespace BillionCansFactory.World
                 _material = materials[
                     UnityEngine.Random.Range(0, materials.Length)];
                 _target = 150 + 50 * UnityEngine.Random.Range(0, 6);
-                long basePrice = _material == (int)CanMaterial.Aluminum ||
-                    _material == (int)CanMaterial.Coloured ? 2 : 1;
-                // Batch F balance: bonus 3x -> 2.5x base. At 3x a
-                // 400-aluminum contract paid 2,400 bonus alone —
-                // roughly ten minutes of whole-line income, every
-                // ~14 minutes. 2.5x still beats the special order's
-                // 2x per can, without trivialising the mid-game.
-                _reward = Round10((long)(_target * basePrice * 2.5));
+                _reward = ContractReward(_material, _target);
             }
             else
             {
@@ -127,7 +120,7 @@ namespace BillionCansFactory.World
                 // Batch F balance: output bonus 4 -> 3 coins/can
                 // (premium itself sells for ~4; the bonus was a
                 // second full sale price on top).
-                _reward = Round10(_target * 3);
+                _reward = ContractReward(_material, _target);
             }
             _progress = 0;
             _secondsLeft = OfferLifetime;
@@ -136,6 +129,19 @@ namespace BillionCansFactory.World
             RefreshCard();
             GameEvents.RaiseToast(Strings.ContractNew);
             AudioManager.PlayClick();
+        }
+
+        /// <summary>Contract bonus (Batch F balance): material
+        /// contracts pay 2.5x base value per can (still beats the
+        /// special order's 2x); packed/premium output contracts
+        /// (material -1) pay 3 coins/can. Rounded to 10.
+        /// Self-test checks this.</summary>
+        public static long ContractReward(int material, long target)
+        {
+            if (material < 0) return Round10(target * 3);
+            long basePrice = material == (int)CanMaterial.Aluminum ||
+                material == (int)CanMaterial.Coloured ? 2 : 1;
+            return Round10((long)(target * basePrice * 2.5));
         }
 
         private static long Round10(long value) =>

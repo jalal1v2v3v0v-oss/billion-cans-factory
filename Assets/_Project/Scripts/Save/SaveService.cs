@@ -17,9 +17,17 @@ namespace BillionCansFactory.Save
         public const string BackupFileName = "save.json.bak";
         private const string TempFileName = "save.json.tmp";
 
-        public string SavePath => Path.Combine(Application.persistentDataPath, FileName);
-        public string BackupPath => Path.Combine(Application.persistentDataPath, BackupFileName);
-        private string TempPath => Path.Combine(Application.persistentDataPath, TempFileName);
+        // Self-test: an explicit directory keeps automated tests
+        // away from the player's real save. Null = normal location.
+        private readonly string _baseDirectory;
+
+        public SaveService(string baseDirectory = null) =>
+            _baseDirectory = string.IsNullOrEmpty(baseDirectory)
+                ? Application.persistentDataPath : baseDirectory;
+
+        public string SavePath => Path.Combine(_baseDirectory, FileName);
+        public string BackupPath => Path.Combine(_baseDirectory, BackupFileName);
+        private string TempPath => Path.Combine(_baseDirectory, TempFileName);
 
         public bool HasSave => File.Exists(SavePath) || File.Exists(BackupPath);
 
@@ -34,7 +42,11 @@ namespace BillionCansFactory.Save
                 if (File.Exists(SavePath))
                     File.Copy(SavePath, BackupPath, overwrite: true);
                 if (File.Exists(SavePath)) File.Delete(SavePath);
-                if (File.Exists(BackupPath)) File.Delete(BackupPath);
+                // The backup must SURVIVE the save — it is the
+                // fallback if the new main file is ever corrupted.
+                // (It was deleted here, so .bak never existed and
+                // the fallback could never work; self-test find,
+                // 2026-12-11.)
                 File.Move(TempPath, SavePath);
                 return true;
             }
@@ -94,6 +106,7 @@ namespace BillionCansFactory.Save
             try
             {
                 if (File.Exists(SavePath)) File.Delete(SavePath);
+                if (File.Exists(BackupPath)) File.Delete(BackupPath);
                 TryDeleteTemp();
                 return true;
             }

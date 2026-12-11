@@ -140,38 +140,44 @@ namespace BillionCansFactory.Progression
                 ?.IsUnlocked("north_yard") ?? false) ? 1 : 0;
         }
 
-        private void BuildChain()
+        private void BuildChain() => _chain.AddRange(CreateChain());
+
+        /// <summary>Mission chain, single source of truth
+        /// (tracker + automated self-test).</summary>
+        public static List<MissionDefinition> CreateChain()
         {
-            _chain.Add(CreateMission("collect_5", "Collect 5 cans", "Pick up 5 cans from the pile.",
+            var chain = new List<MissionDefinition>();
+            chain.Add(CreateMission("collect_5", "Collect 5 cans", "Pick up 5 cans from the pile.",
                 MissionTargetKind.CollectCans, 5, 10, "sell_5"));
-            _chain.Add(CreateMission("sell_5", "Sell 5 cans", "Sell 5 cans at the sell point.",
+            chain.Add(CreateMission("sell_5", "Sell 5 cans", "Sell 5 cans at the sell point.",
                 MissionTargetKind.ProcessCans, 5, 15, "earn_20"));
-            _chain.Add(CreateMission("earn_20", "Earn 20 coins", "Earn 20 coins in total.",
+            chain.Add(CreateMission("earn_20", "Earn 20 coins", "Earn 20 coins in total.",
                 MissionTargetKind.EarnMoney, 20, 25, "feed_10"));
-            _chain.Add(CreateMission("feed_10", "Feed the sorter", "Feed 10 cans into the sorter.",
+            chain.Add(CreateMission("feed_10", "Feed the sorter", "Feed 10 cans into the sorter.",
                 MissionTargetKind.FeedSorter, 10, 40, "buy_upgrade"));
-            _chain.Add(CreateMission("buy_upgrade", "Buy an upgrade", "Buy your first upgrade in the shop.",
+            chain.Add(CreateMission("buy_upgrade", "Buy an upgrade", "Buy your first upgrade in the shop.",
                 MissionTargetKind.BuyUpgrade, 1, 50, "unlock_zone"));
-            _chain.Add(CreateMission("unlock_zone", "Open the South Yard", "Unlock the South Yard gate.",
+            chain.Add(CreateMission("unlock_zone", "Open the South Yard", "Unlock the South Yard gate.",
                 MissionTargetKind.UnlockZone, 1, 75, "earn_200"));
-            _chain.Add(CreateMission("earn_200", "Earn 200 coins", "Earn 200 coins in total.",
+            chain.Add(CreateMission("earn_200", "Earn 200 coins", "Earn 200 coins in total.",
                 MissionTargetKind.EarnMoney, 200, 100, "process_100"));
-            _chain.Add(CreateMission("process_100", "Process 100 cans", "Process 100 cans through the line.",
+            chain.Add(CreateMission("process_100", "Process 100 cans", "Process 100 cans through the line.",
                 MissionTargetKind.ProcessCans, 100, 150, "earn_1000"));
-            _chain.Add(CreateMission("earn_1000", "Earn 1000 coins", "Earn 1000 coins in total.",
+            chain.Add(CreateMission("earn_1000", "Earn 1000 coins", "Earn 1000 coins in total.",
                 MissionTargetKind.EarnMoney, 1000, 200, "hire_worker"));
-            _chain.Add(CreateMission("hire_worker", "Hire a worker", "Hire a worker in the shop.",
+            chain.Add(CreateMission("hire_worker", "Hire a worker", "Hire a worker in the shop.",
                 MissionTargetKind.HireWorker, 1, 150, "unlock_east"));
-            _chain.Add(CreateMission("unlock_east", "Open the East Yard", "Unlock the East Yard gate.",
+            chain.Add(CreateMission("unlock_east", "Open the East Yard", "Unlock the East Yard gate.",
                 MissionTargetKind.UnlockEastYard, 1, 300, "process_500"));
-            _chain.Add(CreateMission("process_500", "Process 500 cans", "Process 500 cans through the line.",
+            chain.Add(CreateMission("process_500", "Process 500 cans", "Process 500 cans through the line.",
                 MissionTargetKind.ProcessCans, 500, 400, "earn_5000"));
-            _chain.Add(CreateMission("earn_5000", "Earn 5000 coins", "Earn 5000 coins in total.",
+            chain.Add(CreateMission("earn_5000", "Earn 5000 coins", "Earn 5000 coins in total.",
                 MissionTargetKind.EarnMoney, 5000, 500, "unlock_west"));
-            _chain.Add(CreateMission("unlock_west", "Open the West Yard", "Unlock the West Yard gate.",
+            chain.Add(CreateMission("unlock_west", "Open the West Yard", "Unlock the West Yard gate.",
                 MissionTargetKind.UnlockWestYard, 1, 600, "unlock_north"));
-            _chain.Add(CreateMission("unlock_north", "Open the North Yard", "Unlock the North Yard gate.",
+            chain.Add(CreateMission("unlock_north", "Open the North Yard", "Unlock the North Yard gate.",
                 MissionTargetKind.UnlockNorthYard, 1, 1000, ""));
+            return chain;
         }
 
         private static MissionDefinition CreateMission(string id, string name, string desc,

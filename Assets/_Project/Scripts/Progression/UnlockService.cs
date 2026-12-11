@@ -18,6 +18,27 @@ namespace BillionCansFactory.Progression
             public string RequiredZoneId; // empty = none
         }
 
+        /// <summary>Zone unlock requirements, single source of truth
+        /// (GameplayBootstrap gates + automated self-test).</summary>
+        public static readonly ZoneRequirement[] Catalog =
+        {
+            new ZoneRequirement { ZoneId = "south_yard", DisplayName = "South Yard",
+                CostMoney = 300, RequiredProcessed = 50, RequiredZoneId = string.Empty },
+            new ZoneRequirement { ZoneId = "east_yard", DisplayName = "East Yard",
+                CostMoney = 1000, RequiredProcessed = 300, RequiredZoneId = string.Empty },
+            new ZoneRequirement { ZoneId = "west_yard", DisplayName = "West Yard",
+                CostMoney = 2500, RequiredProcessed = 800, RequiredZoneId = "east_yard" },
+            new ZoneRequirement { ZoneId = "north_yard", DisplayName = "North Yard",
+                CostMoney = 6000, RequiredProcessed = 2000, RequiredZoneId = "west_yard" },
+        };
+
+        public static ZoneRequirement RequirementFor(string zoneId)
+        {
+            foreach (var req in Catalog)
+                if (req.ZoneId == zoneId) return req;
+            return null;
+        }
+
         private readonly HashSet<string> _unlocked = new HashSet<string> { "start_area" };
 
         public bool IsUnlocked(string zoneId) => _unlocked.Contains(zoneId);

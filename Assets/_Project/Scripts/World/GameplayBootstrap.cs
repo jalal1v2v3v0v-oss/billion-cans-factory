@@ -1789,7 +1789,7 @@ namespace BillionCansFactory.World
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _southPile = spawner;
             spawner.ConfigurePile(2.4f, 1.05f, 14);
-            spawner.SetWeights(new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
+            spawner.SetWeights(CanWorldSpawner.SouthMix);
             spawner.SetZoneId("south_yard");
             DressPile(pileGO, 100, 777001, 2.4f, 1.05f,
                 new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
@@ -1844,14 +1844,7 @@ namespace BillionCansFactory.World
             CreatePrim("GateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
                 new Vector3(2.5f, 0.2f, 0.24f), gateWood, parent: gateGO.transform);
             _southGate = gateGO.AddComponent<ZoneGate>();
-            var requirement = new UnlockService.ZoneRequirement
-            {
-                ZoneId = "south_yard",
-                DisplayName = "South Yard",
-                CostMoney = 300,
-                RequiredProcessed = 50,
-                RequiredZoneId = string.Empty,
-            };
+            var requirement = UnlockService.RequirementFor("south_yard");
             _southEastBorder = CreateInvisibleWall("SouthEastBorder",
                 new Vector2(17.7f, 4f), new Vector2(5.4f, 0.6f));
             _southGate.Setup(requirement, gateFill, pileGO,
@@ -1886,7 +1879,7 @@ namespace BillionCansFactory.World
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _eastPile = spawner;
             spawner.ConfigurePile(2.2f, 0.95f, 12);
-            spawner.SetWeights(new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
+            spawner.SetWeights(CanWorldSpawner.EastMix);
             spawner.SetZoneId("east_yard");
             DressPile(pileGO, 90, 555013, 2.2f, 0.95f,
                 new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
@@ -1945,14 +1938,7 @@ namespace BillionCansFactory.World
             CreatePrim("EastGateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
                 new Vector3(0.24f, 0.2f, 3.1f), gateWood, parent: gateGO.transform);
             _eastGate = gateGO.AddComponent<ZoneGate>();
-            var requirement = new UnlockService.ZoneRequirement
-            {
-                ZoneId = "east_yard",
-                DisplayName = "East Yard",
-                CostMoney = 1000,
-                RequiredProcessed = 300,
-                RequiredZoneId = string.Empty,
-            };
+            var requirement = UnlockService.RequirementFor("east_yard");
             _eastGate.Setup(requirement, gateFill, pileGO,
                 new[]
                 {
@@ -1984,7 +1970,7 @@ namespace BillionCansFactory.World
             var spawner = pileGO.AddComponent<CanWorldSpawner>();
             _westPile = spawner;
             spawner.ConfigurePile(2.3f, 1f, 12);
-            spawner.SetWeights(new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
+            spawner.SetWeights(CanWorldSpawner.WestMix);
             spawner.SetZoneId("west_yard");
             DressPile(pileGO, 95, 999331, 2.3f, 1f,
                 new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
@@ -2040,14 +2026,7 @@ namespace BillionCansFactory.World
             CreatePrim("WestGateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
                 new Vector3(0.24f, 0.2f, 3.1f), gateWood, parent: gateGO.transform);
             _westGate = gateGO.AddComponent<ZoneGate>();
-            var requirement = new UnlockService.ZoneRequirement
-            {
-                ZoneId = "west_yard",
-                DisplayName = "West Yard",
-                CostMoney = 2500,
-                RequiredProcessed = 800,
-                RequiredZoneId = "east_yard",
-            };
+            var requirement = UnlockService.RequirementFor("west_yard");
             _westGate.Setup(requirement, gateFill, pileGO,
                 new[]
                 {
@@ -2084,7 +2063,7 @@ namespace BillionCansFactory.World
             _northPile = spawner;
             spawner.ConfigurePile(2.4f, 1.05f, 14);
             // Al 68 / Pl 10 / Gl 6 / Mixed 6 / Coloured 7 / Damaged 3
-            spawner.SetWeights(new[] { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f });
+            spawner.SetWeights(CanWorldSpawner.NorthMix);
             spawner.SetZoneId("north_yard");
             DressPile(pileGO, 105, 424243, 2.4f, 1.05f,
                 new[] { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f });
@@ -2146,14 +2125,7 @@ namespace BillionCansFactory.World
             CreatePrim("NorthGateBeam", PrimitiveType.Cube, new Vector3(0f, 2.18f, 0f),
                 new Vector3(3.1f, 0.2f, 0.24f), gateWood, parent: gateGO.transform);
             _northGate = gateGO.AddComponent<ZoneGate>();
-            var requirement = new UnlockService.ZoneRequirement
-            {
-                ZoneId = "north_yard",
-                DisplayName = "North Yard",
-                CostMoney = 6000,
-                RequiredProcessed = 2000,
-                RequiredZoneId = "west_yard",
-            };
+            var requirement = UnlockService.RequirementFor("north_yard");
             _northGate.Setup(requirement, gateFill, pileGO,
                 new[]
                 {
@@ -2375,8 +2347,9 @@ namespace BillionCansFactory.World
             _truck?.ClearStorage();
             foreach (var machine in _factoryMachines)
                 machine.RestoreBuffers(null, null);
-            counter.RegisterReturnedToWorld(
-                counter.Collected + counter.InTransit);
+            // Collected == InTransit (one bucket): returning the
+            // sum would create cans from nothing.
+            counter.RegisterReturnedToWorld(counter.InTransit);
 
             wallet.Restore(0);
             ServiceRegistry.Get<UpgradeService>()?.RestoreLevels(

@@ -48,7 +48,7 @@ namespace BillionCansFactory.Core
 
         /// <summary>Coin reward for reaching <paramref name="level"/>:
         /// 20 x level^1.4 rounded to 5 (Lv2 55, Lv5 190, Lv10 500,
-        /// Lv20 1,325, Lv30 2,335).</summary>
+        /// Lv20 1,325, Lv30 2,340).</summary>
         public static long RewardForLevel(int level) =>
             (long)Math.Round(20.0 * Math.Pow(level, 1.4) / 5.0) * 5;
 

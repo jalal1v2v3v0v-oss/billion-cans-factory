@@ -24,9 +24,15 @@ namespace BillionCansFactory.Save
             CheckNonNegative(data.rejected, nameof(data.rejected), errors);
             CheckNonNegative(data.inTransit, nameof(data.inTransit), errors);
 
-            long sum = data.remaining + data.collected + data.processed + data.rejected + data.inTransit;
+            // Collected and inTransit are the same bucket (carried /
+            // in machines / stored); counting both double-counts
+            // every carried can and rejected every save made with a
+            // non-empty bag (self-test find, 2026-12-11).
+            long sum = data.remaining + data.inTransit + data.processed + data.rejected;
             if (sum != data.totalGenerated)
                 errors.Add($"Inventory equation broken: total {data.totalGenerated} != sum {sum}.");
+            if (data.collected != data.inTransit)
+                errors.Add($"Collected {data.collected} != inTransit {data.inTransit} (same bucket).");
 
             if (data.masterVolume < 0f || data.masterVolume > 1f || float.IsNaN(data.masterVolume))
                 errors.Add("masterVolume out of range 0..1.");

@@ -149,21 +149,27 @@ namespace BillionCansFactory.Economy
             }
         }
 
-        private void BuildCatalog()
+        private void BuildCatalog() => _catalog.AddRange(CreateCatalog());
+
+        /// <summary>Upgrade catalog, single source of truth
+        /// (shop/applier + automated self-test).</summary>
+        public static List<UpgradeDefinition> CreateCatalog()
         {
-            _catalog.Add(CreateDefinition("bag_capacity", "Bigger Bag", UpgradeKind.BagCapacity, 5, 50, 5f));
-            _catalog.Add(CreateDefinition("move_speed", "Faster Legs", UpgradeKind.MoveSpeed, 5, 80, 0.5f));
-            _catalog.Add(CreateDefinition("processing_speed", "Faster Machines", UpgradeKind.ProcessingSpeed, 5, 100, 0.1f));
-            _catalog.Add(CreateDefinition("machine_capacity", "Bigger Buffers", UpgradeKind.MachineCapacity, 5, 120, 2f));
-            _catalog.Add(CreateDefinition("conveyor_speed", "Faster Belts", UpgradeKind.ConveyorSpeed, 5, 90, 0.15f));
-            _catalog.Add(CreateDefinition("sell_price", "Better Prices", UpgradeKind.SellPrice, 5, 150, 0.1f));
-            _catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 5, 250, 1f));
-            _catalog.Add(CreateDefinition("worker_speed", "Worker Speed", UpgradeKind.WorkerSpeed, 5, 120, 0.15f));
-            _catalog.Add(CreateDefinition("worker_carry", "Worker Bags", UpgradeKind.WorkerCarry, 5, 150, 2f));
+            var catalog = new List<UpgradeDefinition>();
+            catalog.Add(CreateDefinition("bag_capacity", "Bigger Bag", UpgradeKind.BagCapacity, 5, 50, 5f));
+            catalog.Add(CreateDefinition("move_speed", "Faster Legs", UpgradeKind.MoveSpeed, 5, 80, 0.5f));
+            catalog.Add(CreateDefinition("processing_speed", "Faster Machines", UpgradeKind.ProcessingSpeed, 5, 100, 0.1f));
+            catalog.Add(CreateDefinition("machine_capacity", "Bigger Buffers", UpgradeKind.MachineCapacity, 5, 120, 2f));
+            catalog.Add(CreateDefinition("conveyor_speed", "Faster Belts", UpgradeKind.ConveyorSpeed, 5, 90, 0.15f));
+            catalog.Add(CreateDefinition("sell_price", "Better Prices", UpgradeKind.SellPrice, 5, 150, 0.1f));
+            catalog.Add(CreateDefinition("hire_worker", "Hire Worker", UpgradeKind.WorkerCount, 5, 250, 1f));
+            catalog.Add(CreateDefinition("worker_speed", "Worker Speed", UpgradeKind.WorkerSpeed, 5, 120, 0.15f));
+            catalog.Add(CreateDefinition("worker_carry", "Worker Bags", UpgradeKind.WorkerCarry, 5, 150, 2f));
             // Batch F balance: cart 400 -> 300 base. +15 capacity
             // equals three bag levels (50+80+128=258); at 400 it was
             // never the right buy until the bag was maxed.
-            _catalog.Add(CreateDefinition("cart", "Push Cart", UpgradeKind.Cart, 3, 300, 15f));
+            catalog.Add(CreateDefinition("cart", "Push Cart", UpgradeKind.Cart, 3, 300, 15f));
+            return catalog;
         }
 
         private static UpgradeDefinition CreateDefinition(string id, string name, UpgradeKind kind,

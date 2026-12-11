@@ -47,8 +47,20 @@ namespace BillionCansFactory.Cans
         private Vector3 _moundBaseScale;
 
         // Material mix weights, in definitions order (Aluminum, Plastic,
-        // Glass, Mixed, Coloured, Damaged — Batch C).
-        private float[] _weights = { 0.40f, 0.24f, 0.12f, 0.04f, 0.12f, 0.08f };
+        // Glass, Mixed, Coloured, Damaged — Batch C). Public so the
+        // automated self-test can assert every heap mix sums to 1.
+        public static readonly float[] MainMix =
+            { 0.40f, 0.24f, 0.12f, 0.04f, 0.12f, 0.08f };
+        public static readonly float[] SouthMix =
+            { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f };
+        public static readonly float[] EastMix =
+            { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f };
+        public static readonly float[] WestMix =
+            { 0.83f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f };
+        public static readonly float[] NorthMix =
+            { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f };
+
+        private float[] _weights = MainMix;
 
         /// <summary>Replace the material mix weights (must match definitions order).</summary>
         public void SetWeights(float[] weights)

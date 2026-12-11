@@ -10,9 +10,15 @@ namespace BillionCansFactory.Cans
     /// scripts must read through it and never write.
     ///
     /// Inventory equation (must always hold):
-    ///   TotalGenerated = Remaining + Collected + Processed + Rejected + InTransit
-    /// where InTransit = cans currently carried by the player or sitting
-    /// inside machine input/output buffers.
+    ///   TotalGenerated = Remaining + InTransit + Processed + Rejected
+    /// where InTransit = cans currently carried by the player/workers,
+    /// sitting inside machine buffers, or stored on pallets.
+    /// Collected is the same bucket under its older name (mission
+    /// tracking reads it); the two are always equal and must never
+    /// both be added into the equation — doing so double-counted
+    /// every carried can, broke the equation whenever the bag was
+    /// non-empty, and made SaveValidator reject real saves
+    /// (self-test find, 2026-12-11).
     /// </summary>
     public class CanCounterService
     {
@@ -50,7 +56,7 @@ namespace BillionCansFactory.Cans
         public void RegisterProcessed(long quantity)
         {
             ValidateQuantity(quantity);
-            quantity = Math.Min(quantity, Collected + InTransit);
+            quantity = Math.Min(quantity, InTransit);
             if (quantity <= 0) return;
             Processed += quantity;
             GameStats.OnProcessed?.Invoke(quantity); // Batch B quests
@@ -63,7 +69,7 @@ namespace BillionCansFactory.Cans
         public void RegisterRejected(long quantity)
         {
             ValidateQuantity(quantity);
-            quantity = Math.Min(quantity, Collected + InTransit);
+            quantity = Math.Min(quantity, InTransit);
             if (quantity <= 0) return;
             Rejected += quantity;
             Collected = Math.Max(0, Collected - quantity);
@@ -75,7 +81,7 @@ namespace BillionCansFactory.Cans
         public void RegisterReturnedToWorld(long quantity)
         {
             ValidateQuantity(quantity);
-            quantity = Math.Min(quantity, Collected + InTransit);
+            quantity = Math.Min(quantity, InTransit);
             if (quantity <= 0) return;
             Remaining += quantity;
             Collected = Math.Max(0, Collected - quantity);
@@ -86,7 +92,7 @@ namespace BillionCansFactory.Cans
         /// <summary>Checks the inventory equation. Call after load and in tests.</summary>
         public bool ValidateInventoryEquation(out long discrepancy)
         {
-            long sum = Remaining + Collected + Processed + Rejected + InTransit;
+            long sum = Remaining + InTransit + Processed + Rejected;
             discrepancy = TotalGenerated - sum;
             return discrepancy == 0;
         }
@@ -111,7 +117,9 @@ namespace BillionCansFactory.Cans
         {
             TotalGenerated = totalGenerated;
             Remaining = remaining;
-            Collected = collected;
+            // Collected and InTransit are one bucket (see class
+            // summary); normalize so they can never drift apart.
+            Collected = inTransit;
             Processed = processed;
             Rejected = rejected;
             InTransit = inTransit;
