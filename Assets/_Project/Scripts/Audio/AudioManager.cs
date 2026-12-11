@@ -104,7 +104,9 @@ namespace BillionCansFactory.Audio
         public static void PlayBuy() => Play("buy", 0.05f, 0.9f);
         public static void PlayUnlock() => Play("unlock", 0.1f, 0.95f);
         public static void PlayVictory() => Play("victory", 0.1f, 1f);
-        public static void PlayMachineDone() => Play("machine", 0.3f, 0.45f);
+        // Map-fix batch: quieter and rarer — with 11 machines
+        // completing batches, the old chime fired constantly.
+        public static void PlayMachineDone() => Play("machine", 0.6f, 0.28f);
         public static void PlayFootstep(bool running) =>
             Play("footstep", 0.18f, running ? 0.32f : 0.22f);
 
@@ -148,32 +150,42 @@ namespace BillionCansFactory.Audio
             source.Play();
         }
 
-        /// <summary>Looping factory hum for the spatial ambience
-        /// source by the line (round 2). Generated once, cached.</summary>
-        public static AudioClip MachineHumClip =>
-            Instance != null ? Instance.GetOrBuildHum() : null;
+        /// <summary>Soft per-machine working loop (map-fix batch).
+        /// Replaces the old always-on factory hum (user: the sorter
+        /// sound is annoying and never stops): MachineAmbience plays
+        /// this only while a machine is actually processing, at low
+        /// volume with tight spatial falloff. Generated once.</summary>
+        public static AudioClip MachineLoopClip =>
+            Instance != null ? Instance.GetOrBuildMachineLoop() : null;
 
-        private AudioClip _humClip;
-        private AudioClip GetOrBuildHum()
+        private AudioClip _machineLoopClip;
+        private AudioClip GetOrBuildMachineLoop()
         {
-            if (_humClip != null) return _humClip;
-            // 2 s seamless loop: low motor hum + soft belt whir.
-            // Frequencies are whole cycles per loop so it wraps clean.
-            _humClip = Render(2f, d =>
+            if (_machineLoopClip != null) return _machineLoopClip;
+            // 1.6 s seamless loop: low motor body only (no harsh
+            // upper harmonics), breathing envelope with real gaps so
+            // it never reads as a constant drone. All frequencies
+            // are whole cycles per loop so it wraps clean.
+            _machineLoopClip = Render(1.6f, d =>
             {
                 for (int i = 0; i < d.Length; i++)
                 {
                     float t = i / (float)SampleRate;
                     float w = 2f * Mathf.PI;
-                    d[i] = 0.16f * Mathf.Sin(w * 55f * t)
-                         + 0.10f * Mathf.Sin(w * 110f * t)
-                         + 0.05f * Mathf.Sin(w * 165f * t)
-                         + 0.03f * Mathf.Sin(w * 220f * t)
-                             * (0.6f + 0.4f * Mathf.Sin(w * 2f * t));
+                    float breath = 0.45f + 0.55f *
+                        Mathf.Pow(0.5f + 0.5f *
+                            Mathf.Sin(w * 1.25f * t - Mathf.PI * 0.5f),
+                            1.6f);
+                    d[i] = breath * (
+                        0.075f * Mathf.Sin(w * 50f * t)
+                        + 0.042f * Mathf.Sin(w * 100f * t)
+                        + 0.016f * Mathf.Sin(w * 150f * t)
+                        + 0.008f * Mathf.Sin(w * 200f * t)
+                            * (0.5f + 0.5f * Mathf.Sin(w * 2.5f * t)));
                 }
             });
-            _humClip.name = "machine_hum";
-            return _humClip;
+            _machineLoopClip.name = "machine_loop";
+            return _machineLoopClip;
         }
 
         private static void Play(string name, float minIntervalSeconds, float volume)

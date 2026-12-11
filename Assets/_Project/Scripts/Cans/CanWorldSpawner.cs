@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using BillionCansFactory.Audio;
 using BillionCansFactory.Core;
 using BillionCansFactory.Player;
+using BillionCansFactory.Progression;
 using UnityEngine;
 
 namespace BillionCansFactory.Cans
@@ -56,6 +57,21 @@ namespace BillionCansFactory.Cans
             _weights = weights;
         }
 
+        // Map-fix batch: yard heaps are VISIBLE while their zone is
+        // locked (the map reads complete from the start), so the
+        // lock can no longer be "pile inactive". A zone heap refuses
+        // collection — player and worker alike — until its zone is
+        // bought. Empty zone id = always open (main heap).
+        private string _zoneId = string.Empty;
+
+        public void SetZoneId(string zoneId) =>
+            _zoneId = zoneId ?? string.Empty;
+
+        public bool IsZoneLocked =>
+            !string.IsNullOrEmpty(_zoneId) &&
+            !(ServiceRegistry.Get<UnlockService>()
+                ?.IsUnlocked(_zoneId) ?? false);
+
         /// <summary>Size the mound before the pile first activates
         /// (East Yard fits a smaller pile inside the fence). Call while
         /// the GameObject is inactive so Awake builds at this size.</summary>
@@ -76,6 +92,7 @@ namespace BillionCansFactory.Cans
         public int TryCollectForWorker(int maxCount, CanInstanceData[] into)
         {
             if (_counter == null || into == null || maxCount <= 0) return 0;
+            if (IsZoneLocked) return 0;
             long take = System.Math.Min(
                 System.Math.Min((long)maxCount, _counter.Remaining), into.Length);
             if (take <= 0) return 0;
@@ -110,11 +127,12 @@ namespace BillionCansFactory.Cans
         }
 
         public bool CanInteract(PlayerInventory inventory) =>
-            _counter != null && _counter.Remaining > 0;
+            _counter != null && _counter.Remaining > 0 && !IsZoneLocked;
 
         public void Interact(PlayerInventory inventory)
         {
             if (inventory == null || _counter == null) return;
+            if (IsZoneLocked) return;
             if (inventory.IsFull)
             {
                 GameEvents.RaiseToast("Bag is full — sell your cans first.");

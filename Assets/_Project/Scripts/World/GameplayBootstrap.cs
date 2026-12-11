@@ -71,6 +71,9 @@ namespace BillionCansFactory.World
         private ZoneGate _eastGate;
         private ZoneGate _westGate;
         private ZoneGate _northGate;
+        // Shared South/East border blocker (z = 4, x 15..20.4):
+        // owned by both gates, on while either yard is locked.
+        private Collider _southEastBorder;
         private CanWorldSpawner _pile;
         private CanWorldSpawner _southPile;
         private CanWorldSpawner _eastPile;
@@ -128,6 +131,7 @@ namespace BillionCansFactory.World
             BuildEastYard();
             BuildWestYard();
             BuildNorthYard();
+            BuildMapBoundary();
             BuildMachinePanel();
             BuildContracts();
             BuildWorkers();
@@ -254,7 +258,15 @@ namespace BillionCansFactory.World
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
-            ground.transform.localScale = new Vector3(4f, 1f, 4f); // 40 x 40 m
+            // Map-fix batch: one complete map. The ground now spans
+            // the whole playable area and beyond (x -23..33,
+            // z -21..19) — the old 40x40 m plane ended at x = 20,
+            // short of the packer (x = 22) and the factory's east
+            // end, so the map literally ran out. The invisible
+            // boundary (BuildMapBoundary) confines the player well
+            // inside this.
+            ground.transform.position = new Vector3(5f, 0f, -1f);
+            ground.transform.localScale = new Vector3(5.6f, 1f, 4f);
             // Round-3 graphics: procedural grass texture instead of
             // one flat colour.
             var groundRenderer = ground.GetComponent<MeshRenderer>();
@@ -262,7 +274,7 @@ namespace BillionCansFactory.World
                 groundRenderer.material = DefaultMaterial.Textured(
                     NoiseTexture("grass", new Color(0.36f, 0.52f, 0.26f),
                         new Color(0.5f, 0.62f, 0.32f), 1101),
-                    Color.white, 16f);
+                    Color.white, 22f);
             // Build #11: the player fell straight through the ground on
             // the first frames and never came back (the factory appeared
             // above, the world vanished). A Plane's MeshCollider is
@@ -275,7 +287,7 @@ namespace BillionCansFactory.World
             if (meshCollider != null) Destroy(meshCollider);
             var box = ground.AddComponent<BoxCollider>();
             box.center = new Vector3(0f, -0.5f, 0f);
-            box.size = new Vector3(10f, 1f, 10f); // scaled x4 -> 40 x 1 x 40 m
+            box.size = new Vector3(10f, 1f, 10f); // scaled -> 56 x 1 x 40 m
             // A few crates for cover / orientation.
             CreateBox("CrateA", new Vector3(-2f, 0.5f, 2f), new Vector3(1f, 1f, 1f),
                 new Color(0.6f, 0.45f, 0.25f));
@@ -520,7 +532,7 @@ namespace BillionCansFactory.World
         /// board is mounted just behind the text so it reads as a
         /// fixed sign, sized approximately to the text.
         /// </summary>
-        private static void AddSign(string name, string text, Vector3 position, int fontSize, Color color,
+        private static TextMesh AddSign(string name, string text, Vector3 position, int fontSize, Color color,
             float yawDegrees = 180f)
         {
             var go = new GameObject(name);
@@ -564,6 +576,9 @@ namespace BillionCansFactory.World
             var boardRenderer = board.GetComponent<MeshRenderer>();
             if (boardRenderer != null)
                 boardRenderer.material = DefaultMaterial.Shared(boardColor);
+            // Map-fix batch: yard gates swap the sign text when the
+            // zone opens (price drops off).
+            return tm;
         }
 
         private void BuildRoad()
@@ -582,6 +597,15 @@ namespace BillionCansFactory.World
             // Batch E: branch from the pile road to the North Yard gate.
             CreateBox("RoadNorth", new Vector3(-10f, 0.02f, -5f),
                 new Vector3(2.5f, 0.04f, 4.5f), asphalt, removeCollider: true);
+            // Map-fix batch: a road branch to every yard gate, so
+            // the complete map reads connected whether a yard is
+            // locked or not (south gate, west gate, east gate).
+            CreateBox("RoadSouthGate", new Vector3(10f, 0.02f, 0f),
+                new Vector3(2.5f, 0.04f, 8.5f), asphalt, removeCollider: true);
+            CreateBox("RoadWestGate", new Vector3(-5f, 0.02f, 7f),
+                new Vector3(8.5f, 0.04f, 2.5f), asphalt, removeCollider: true);
+            CreateBox("RoadEastGate", new Vector3(11f, 0.02f, 0.5f),
+                new Vector3(8.5f, 0.04f, 2.5f), asphalt, removeCollider: true);
             // Edge lines on the main road + centre dashes.
             foreach (float sx in new[] { -1.38f, 1.38f })
                 CreateBox("RoadEdge", new Vector3(sx, 0.045f, -1f),
@@ -590,9 +614,10 @@ namespace BillionCansFactory.World
                 CreateBox("RoadDash", new Vector3(0f, 0.045f, 5.2f - i * 2f),
                     new Vector3(0.14f, 0.02f, 0.9f),
                     new Color(0.95f, 0.8f, 0.25f), removeCollider: true);
-            // Concrete apron in front of the factory line.
-            var apron = CreateBox("FactoryApron", new Vector3(7f, 0.015f, -9.6f),
-                new Vector3(24f, 0.03f, 3.4f), new Color(0.58f, 0.58f, 0.56f),
+            // Concrete apron in front of the factory line (extended
+            // east to the packer in the map-fix batch).
+            var apron = CreateBox("FactoryApron", new Vector3(9.5f, 0.015f, -9.6f),
+                new Vector3(29f, 0.03f, 3.4f), new Color(0.58f, 0.58f, 0.56f),
                 removeCollider: true);
             ApplyTexture(apron, "concrete",
                 new Color(0.52f, 0.52f, 0.5f), new Color(0.64f, 0.64f, 0.62f), 3303, 10f);
@@ -723,46 +748,192 @@ namespace BillionCansFactory.World
             BuildClouds();
         }
 
-        /// <summary>Wooden post-and-rail fence around the yard (south +
-        /// sides; the factory closes the north). Visual only.</summary>
+        /// <summary>Wooden post-and-rail fence + hedge around the
+        /// whole map (map-fix batch: one complete map). Visual only —
+        /// the invisible boundary in BuildMapBoundary does the
+        /// confining, just outside these lines, so the edge reads as
+        /// fence/hedge/treeline instead of a cage. Yard-internal
+        /// fences are built by each Build*Yard.</summary>
         private static void BuildPerimeterFence()
+        {
+            // South run and west run (full length, north included).
+            CreateFenceRun(new Vector2(-15.2f, 13.15f),
+                new Vector2(20.4f, 13.15f));
+            CreateFenceRun(new Vector2(-15.15f, -13.8f),
+                new Vector2(-15.15f, 13.15f));
+            // East run south of the truck road (the road leaves
+            // through an exit arch; see BuildMapBoundary).
+            CreateFenceRun(new Vector2(20.15f, -4.4f),
+                new Vector2(20.15f, 13.15f));
+            // North run behind the factory / north yard.
+            CreateFenceRun(new Vector2(-15.15f, -13.85f),
+                new Vector2(25f, -13.85f));
+            CreateFenceRun(new Vector2(24.95f, -13.85f),
+                new Vector2(24.95f, -7f));
+
+            // Hedge inside the fence, in segments that keep clear
+            // of heap spill rings and the truck road.
+            CreateHedgeRun(new Vector2(-14.8f, -13.5f),
+                new Vector2(-14.8f, 6.5f));
+            CreateHedgeRun(new Vector2(-14.8f, 12.8f),
+                new Vector2(7.5f, 12.8f));
+            CreateHedgeRun(new Vector2(16.5f, 12.8f),
+                new Vector2(19.9f, 12.8f));
+            CreateHedgeRun(new Vector2(19.9f, -4.2f),
+                new Vector2(19.9f, -0.5f));
+            CreateHedgeRun(new Vector2(19.9f, 5f),
+                new Vector2(19.9f, 12.8f));
+            CreateHedgeRun(new Vector2(-14.8f, -13.55f),
+                new Vector2(-14f, -13.55f));
+        }
+
+        /// <summary>Post-and-rail fence along an axis-aligned run
+        /// (visual only, collider-free).</summary>
+        private static void CreateFenceRun(Vector2 from, Vector2 to)
         {
             var post = new Color(0.42f, 0.3f, 0.17f);
             var rail = new Color(0.52f, 0.38f, 0.22f);
-            // South run z = 13, x -15..15.
-            for (float x = -15f; x <= 15.01f; x += 2.5f)
-                CreateBox("FencePost", new Vector3(x, 0.55f, 13f),
-                    new Vector3(0.16f, 1.1f, 0.16f), post, removeCollider: true);
-            foreach (float y in new[] { 0.45f, 0.9f })
-                CreateBox("FenceRail", new Vector3(0f, y, 13f),
-                    new Vector3(30.2f, 0.1f, 0.07f), rail, removeCollider: true);
-            // Side runs x = ±15, z -6..13. The east run leaves a gap
-            // (z -1.2..2.2) for the East Yard gate; BuildEastYard fills
-            // it with the removable gate fence.
-            foreach (float sx in new[] { -15f, 15f })
+            float length = Vector2.Distance(from, to);
+            if (length < 0.1f) return;
+            Vector2 dir = (to - from) / length;
+            int posts = Mathf.Max(2, Mathf.RoundToInt(length / 2.4f) + 1);
+            for (int i = 0; i < posts; i++)
             {
-                for (float z = -6f; z <= 13.01f; z += 2.375f)
-                {
-                    if (sx > 0f && z > -1.2f && z < 2.2f) continue;
-                    CreateBox("FencePost", new Vector3(sx, 0.55f, z),
-                        new Vector3(0.16f, 1.1f, 0.16f), post, removeCollider: true);
-                }
-                foreach (float y in new[] { 0.45f, 0.9f })
-                {
-                    if (sx < 0f)
-                    {
-                        CreateBox("FenceRail", new Vector3(sx, y, 3.5f),
-                            new Vector3(0.07f, 0.1f, 19.2f), rail, removeCollider: true);
-                    }
-                    else
-                    {
-                        CreateBox("FenceRail", new Vector3(sx, y, -3.6f),
-                            new Vector3(0.07f, 0.1f, 4.8f), rail, removeCollider: true);
-                        CreateBox("FenceRail", new Vector3(sx, y, 7.6f),
-                            new Vector3(0.07f, 0.1f, 10.8f), rail, removeCollider: true);
-                    }
-                }
+                Vector2 p = Vector2.Lerp(from, to, i / (float)(posts - 1));
+                CreateBox("FencePost", new Vector3(p.x, 0.55f, p.y),
+                    new Vector3(0.16f, 1.1f, 0.16f), post,
+                    removeCollider: true);
             }
+            Vector2 mid = (from + to) * 0.5f;
+            bool alongX = Mathf.Abs(dir.x) > Mathf.Abs(dir.y);
+            foreach (float y in new[] { 0.45f, 0.9f })
+                CreateBox("FenceRail", new Vector3(mid.x, y, mid.y),
+                    alongX
+                        ? new Vector3(length, 0.1f, 0.07f)
+                        : new Vector3(0.07f, 0.1f, length),
+                    rail, removeCollider: true);
+        }
+
+        /// <summary>Trimmed hedge along an axis-aligned run (visual
+        /// only): dark body + lighter top, so the map edge reads
+        /// natural where the invisible boundary runs.</summary>
+        private static void CreateHedgeRun(Vector2 from, Vector2 to)
+        {
+            float length = Vector2.Distance(from, to);
+            if (length < 0.1f) return;
+            Vector2 mid = (from + to) * 0.5f;
+            bool alongX = Mathf.Abs(to.x - from.x) >
+                Mathf.Abs(to.y - from.y);
+            CreateBox("Hedge", new Vector3(mid.x, 0.5f, mid.y),
+                alongX
+                    ? new Vector3(length, 1f, 0.7f)
+                    : new Vector3(0.7f, 1f, length),
+                new Color(0.18f, 0.42f, 0.2f), removeCollider: true);
+            CreateBox("HedgeTop", new Vector3(mid.x, 1.02f, mid.y),
+                alongX
+                    ? new Vector3(length, 0.14f, 0.78f)
+                    : new Vector3(0.78f, 0.14f, length),
+                new Color(0.26f, 0.54f, 0.26f), removeCollider: true);
+        }
+
+        /// <summary>Paved yard floor (map-fix batch): every yard is
+        /// finished ground from the start, locked or not.</summary>
+        private static void CreateYardPad(Vector2 centre, Vector2 size)
+        {
+            var pad = CreateBox("YardPad",
+                new Vector3(centre.x, 0.015f, centre.y),
+                new Vector3(size.x, 0.03f, size.y),
+                new Color(0.58f, 0.58f, 0.56f), removeCollider: true);
+            ApplyTexture(pad, "concrete",
+                new Color(0.52f, 0.52f, 0.5f),
+                new Color(0.64f, 0.64f, 0.62f), 3303, 8f);
+        }
+
+        /// <summary>Asphalt strip inside a yard (gate to heap).</summary>
+        private static void CreateYardRoad(Vector2 centre, Vector2 size)
+        {
+            CreateBox("YardRoad",
+                new Vector3(centre.x, 0.035f, centre.y),
+                new Vector3(size.x, 0.04f, size.y),
+                new Color(0.24f, 0.24f, 0.27f), removeCollider: true);
+        }
+
+        /// <summary>Invisible boundary wall (map-fix batch): a tall
+        /// collider with no renderer, so the character stays inside
+        /// the game map and cannot jump out (6 m >> 1.2 m jump).
+        /// Only the player is stopped: workers are collider-free
+        /// straight-line movers and the truck drives by transform,
+        /// so both pass through untouched. Returns the collider so
+        /// yard enclosures can hand theirs to ZoneGate.</summary>
+        private static Collider CreateInvisibleWall(string name,
+            Vector2 centre, Vector2 size)
+        {
+            var go = new GameObject(name);
+            go.transform.position = new Vector3(centre.x, 3f, centre.y);
+            var collider = go.AddComponent<BoxCollider>();
+            collider.size = new Vector3(size.x, 6f, size.y);
+            return collider;
+        }
+
+        /// <summary>
+        /// The invisible perimeter + factory-shell blockers
+        /// (map-fix batch). Playable polygon: main rectangle
+        /// x -15.4..20.4, z -14..13.1 plus the factory east block
+        /// x 20.4..25.2, z -14..-7 (packer end). Every heap edge,
+        /// gate, dock, monument, kiosk and machine front stays
+        /// reachable; locked-yard enclosures are added by each
+        /// Build*Yard and switched by ZoneGate.
+        /// </summary>
+        private static void BuildMapBoundary()
+        {
+            // Outer perimeter.
+            CreateInvisibleWall("BoundaryWest",
+                new Vector2(-15.4f, -0.45f), new Vector2(0.6f, 27.1f));
+            CreateInvisibleWall("BoundarySouth",
+                new Vector2(2.5f, 13.1f), new Vector2(36.4f, 0.6f));
+            CreateInvisibleWall("BoundaryEast",
+                new Vector2(20.4f, 3.05f), new Vector2(0.6f, 20.1f));
+            CreateInvisibleWall("BoundaryEastStep",
+                new Vector2(22.8f, -7f), new Vector2(4.8f, 0.6f));
+            CreateInvisibleWall("BoundaryFactoryEast",
+                new Vector2(25.2f, -10.5f), new Vector2(0.6f, 7f));
+            CreateInvisibleWall("BoundaryNorth",
+                new Vector2(4.9f, -14f), new Vector2(41.2f, 0.6f));
+
+            // Factory shell: back/side walls and front pillars are
+            // solid to the player (dressing was collider-free, so
+            // the player could walk through the building and out
+            // the back). The front stays open between pillars.
+            CreateInvisibleWall("FactoryBackBlocker",
+                new Vector2(9.75f, -12.5f), new Vector2(28.9f, 0.6f));
+            CreateInvisibleWall("FactoryLeftBlocker",
+                new Vector2(-4.5f, -10.6f), new Vector2(0.6f, 3.8f));
+            CreateInvisibleWall("FactoryRightBlocker",
+                new Vector2(24f, -10.6f), new Vector2(0.6f, 3.8f));
+            foreach (float x in
+                new[] { -4.2f, 2.5f, 8.5f, 14.5f, 20.5f, 23.7f })
+                CreateInvisibleWall("FactoryPillarBlocker",
+                    new Vector2(x, -8.75f), new Vector2(0.55f, 0.55f));
+
+            // Truck-road exit arch where the road crosses the east
+            // boundary: posts + beam the truck passes under, so the
+            // invisible wall there reads as the factory exit.
+            var post = new Color(0.42f, 0.3f, 0.17f);
+            foreach (float sz in new[] { -7.9f, -4.1f })
+            {
+                CreateCyl("ExitArchPost", new Vector3(20.4f, 1.7f, sz),
+                    0.14f, 3.4f, post);
+                CreatePrim("ExitArchCap", PrimitiveType.Sphere,
+                    new Vector3(20.4f, 3.46f, sz),
+                    new Vector3(0.36f, 0.26f, 0.36f),
+                    new Color(0.85f, 0.55f, 0.15f));
+            }
+            CreateBox("ExitArchBeam", new Vector3(20.4f, 3.35f, -6f),
+                new Vector3(0.28f, 0.3f, 4.2f), post,
+                removeCollider: true);
+            AddSign("ExitSign", "EXIT",
+                new Vector3(20.15f, 3.35f, -6f), 40, Color.white,
+                yawDegrees: 90f);
         }
 
         /// <summary>Deterministic rocks + grass tufts, kept off roads,
@@ -796,6 +967,11 @@ namespace BillionCansFactory.World
                 if ((x + 5.5f) * (x + 5.5f) + (z - 3f) * (z - 3f) < 5f) return false; // monument
                 if ((x + 10.5f) * (x + 10.5f) + (z + 11f) * (z + 11f) < 12f) return false; // north heap
                 if (z > -7.4f && z < -2.6f && x > -11.6f && x < -8.4f) return false; // north road
+                // Map-fix batch: yards are paved/dressed on purpose;
+                // no random rocks/tufts inside them.
+                if (x > 5.8f && z > 3.8f) return false;   // south yard
+                if (x < -8.8f && z > 3.3f) return false;  // west yard
+                if (x > 14.8f) return false;              // east yard
                 return true;
             }
 
@@ -942,6 +1118,10 @@ namespace BillionCansFactory.World
                 // Keep roads and the factory apron clear.
                 if (Mathf.Abs(x) < 2.2f && z < 6f) continue;
                 if (z < -7.5f) continue;
+                // Map-fix batch: not inside the paved yards.
+                if (x > 5.8f && z > 3.8f) continue;
+                if (x < -8.8f && z > 3.3f) continue;
+                if (x > 14.8f) continue;
                 CreatePrim("FlowerStem", PrimitiveType.Cylinder,
                     new Vector3(x, 0.14f, z), new Vector3(0.035f, 0.14f, 0.035f),
                     new Color(0.25f, 0.5f, 0.22f), castShadow: false);
@@ -1594,9 +1774,12 @@ namespace BillionCansFactory.World
 
         private void BuildSouthYard()
         {
-            // Second, richer pile (70% aluminum) behind a locked gate.
-            // The pile stays inactive until the zone is unlocked; the
-            // fence is only a visual cue — the inactive pile is the lock.
+            // Second, richer pile behind a locked gate. Map-fix
+            // batch: the yard is complete from the start — paved
+            // pad, road to the heap, lamp, tree, crates, full fence
+            // and a VISIBLE heap. Locked means gate rails shut,
+            // invisible enclosure on, heap not collectible
+            // (SetZoneId); buying opens it in place.
             var pileGO = new GameObject("SouthCanPile");
             pileGO.transform.position = SouthPilePos;
             pileGO.SetActive(false); // configure before Awake builds it
@@ -1607,22 +1790,46 @@ namespace BillionCansFactory.World
             _southPile = spawner;
             spawner.ConfigurePile(2.4f, 1.05f, 14);
             spawner.SetWeights(new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
+            spawner.SetZoneId("south_yard");
             DressPile(pileGO, 100, 777001, 2.4f, 1.05f,
                 new[] { 0.60f, 0.16f, 0.06f, 0.02f, 0.10f, 0.06f });
+            pileGO.SetActive(true);
 
-            var fenceGO = new GameObject("SouthYardFence");
-            CreateBox("FenceLeft", new Vector3(7.5f, 0.75f, 4f), new Vector3(3f, 1.5f, 0.4f),
-                new Color(0.55f, 0.4f, 0.2f)).transform.SetParent(fenceGO.transform, true);
-            CreateBox("FenceRight", new Vector3(12.5f, 0.75f, 4f), new Vector3(3f, 1.5f, 0.4f),
-                new Color(0.55f, 0.4f, 0.2f)).transform.SetParent(fenceGO.transform, true);
+            // Yard rect x 6..20.4, z 4..13.1 (east strip shared
+            // border with East Yard along z = 4).
+            CreateYardPad(new Vector2(13.2f, 8.55f),
+                new Vector2(14.2f, 8.9f));
+            CreateYardRoad(new Vector2(10f, 7f), new Vector2(2.5f, 6f));
+            CreateYardRoad(new Vector2(11f, 9.9f), new Vector2(4.5f, 2.2f));
+            CreateLamp(new Vector3(7.2f, 0f, 11.8f));
+            CreateTree(new Vector3(18.6f, 0f, 11.2f), 1.05f, 1);
+            CreateBox("SouthYardCrate1", new Vector3(7f, 0.4f, 5.4f),
+                new Vector3(0.8f, 0.8f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBarrel(new Vector3(7.9f, 0.5f, 5.2f));
+
+            // Permanent fence: north line with gate gap, west line.
+            CreateFenceRun(new Vector2(6f, 4f), new Vector2(9f, 4f));
+            CreateFenceRun(new Vector2(11f, 4f), new Vector2(20.4f, 4f));
+            CreateFenceRun(new Vector2(6f, 4f), new Vector2(6f, 13.1f));
+            // Gate rails (hidden once bought).
+            var gateFill = new GameObject("SouthGateFill");
+            foreach (float y in new[] { 0.45f, 0.9f })
+                CreateBox("SouthGateRail", new Vector3(10f, y, 4f),
+                    new Vector3(2.2f, 0.1f, 0.07f),
+                    new Color(0.55f, 0.4f, 0.2f),
+                    removeCollider: true)
+                    .transform.SetParent(gateFill.transform, true);
 
             var gateGO = new GameObject("SouthYardGate");
             gateGO.transform.position = new Vector3(10f, 0f, 4f);
             var gateCollider = gateGO.AddComponent<BoxCollider>();
             gateCollider.center = new Vector3(0f, 1f, 0f);
             gateCollider.size = new Vector3(2f, 2f, 0.6f);
-            CreateBox("GateSign", new Vector3(10f, 1.7f, 4f), new Vector3(2f, 0.5f, 0.2f),
-                new Color(0.85f, 0.7f, 0.2f), removeCollider: true).transform.SetParent(gateGO.transform, true);
+            CreateBox("GateSign", new Vector3(10f, 1.85f, 4.12f), new Vector3(2.4f, 0.55f, 0.1f),
+                new Color(0.85f, 0.7f, 0.2f), removeCollider: true);
+            var sign = AddSign("SouthYardSign", "SOUTH YARD 300",
+                new Vector3(10f, 1.85f, 3.95f), 44,
+                new Color(0.16f, 0.12f, 0.05f));
             // Gate posts + top beam (stay after unlock; the fence
             // segments beside them are what ZoneGate hides).
             var gateWood = new Color(0.42f, 0.3f, 0.17f);
@@ -1645,18 +1852,31 @@ namespace BillionCansFactory.World
                 RequiredProcessed = 50,
                 RequiredZoneId = string.Empty,
             };
-            _southGate.Setup(requirement, fenceGO, pileGO);
+            _southEastBorder = CreateInvisibleWall("SouthEastBorder",
+                new Vector2(17.7f, 4f), new Vector2(5.4f, 0.6f));
+            _southGate.Setup(requirement, gateFill, pileGO,
+                new[]
+                {
+                    CreateInvisibleWall("SouthYardNorthWest",
+                        new Vector2(7.5f, 4f), new Vector2(3f, 0.6f)),
+                    CreateInvisibleWall("SouthYardNorthEast",
+                        new Vector2(13f, 4f), new Vector2(4f, 0.6f)),
+                    CreateInvisibleWall("SouthYardWest",
+                        new Vector2(6f, 8.55f), new Vector2(0.6f, 9.1f)),
+                    _southEastBorder,
+                },
+                sign, "SOUTH YARD 300", "SOUTH YARD");
         }
 
         private void BuildEastYard()
         {
-            // Third zone (content batch): the richest pile (85%
-            // aluminum) on the east side, inside the perimeter fence.
-            // Space there is tight (kiosk west, South Yard south), so
-            // the mound is smaller (radius 3) and the gate sits in the
-            // east fence line at x = 15, facing the yard. Like the
-            // South Yard, the inactive pile is the real lock; the gate
-            // fence in the perimeter gap is the visual cue.
+            // Third zone: rich pile on the east side, gate in the
+            // x = 15 fence line facing the yard. Map-fix batch:
+            // complete dressed yard + visible heap from the start;
+            // locked = gate rails shut + invisible enclosure +
+            // heap not collectible. Yard rect x 15..20.4, z -7..4
+            // (truck road crosses its north strip; the truck drives
+            // by transform and passes the enclosure untouched).
             var pileGO = new GameObject("EastCanPile");
             pileGO.transform.position = EastPilePos;
             pileGO.SetActive(false); // configure before Awake builds it
@@ -1667,6 +1887,7 @@ namespace BillionCansFactory.World
             _eastPile = spawner;
             spawner.ConfigurePile(2.2f, 0.95f, 12);
             spawner.SetWeights(new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
+            spawner.SetZoneId("east_yard");
             DressPile(pileGO, 90, 555013, 2.2f, 0.95f,
                 new[] { 0.75f, 0.08f, 0.03f, 0.01f, 0.09f, 0.04f });
             // Golden marker ring so the rich pile reads at a glance.
@@ -1674,18 +1895,30 @@ namespace BillionCansFactory.World
                 new Vector3(0f, 0.03f, 0f), new Vector3(5f, 0.03f, 5f),
                 new Color(0.85f, 0.68f, 0.2f), parent: pileGO.transform,
                 castShadow: false);
+            pileGO.SetActive(true);
 
-            // Removable fence filling the east perimeter gap.
-            var fenceGO = new GameObject("EastYardFence");
+            CreateYardPad(new Vector2(17.7f, -1.5f),
+                new Vector2(5.2f, 10.8f));
+            CreateYardRoad(new Vector2(16.4f, 0.5f),
+                new Vector2(3.2f, 2.2f));
+            CreateLamp(new Vector3(19.6f, 0f, -3.4f));
+            CreateTree(new Vector3(19.4f, 0f, 3.4f), 0.95f, 2);
+            CreateBox("EastYardCrate1", new Vector3(15.9f, 0.4f, -3.2f),
+                new Vector3(0.8f, 0.8f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBarrel(new Vector3(16.8f, 0.5f, -3.4f));
+
+            // Permanent fence: west line with gate gap, north line.
+            CreateFenceRun(new Vector2(15f, -7f), new Vector2(15f, -0.8f));
+            CreateFenceRun(new Vector2(15f, 1.8f), new Vector2(15f, 4f));
+            CreateFenceRun(new Vector2(15f, -7f), new Vector2(20.4f, -7f));
+            // Gate rails (hidden once bought).
+            var gateFill = new GameObject("EastGateFill");
             var fenceWood = new Color(0.55f, 0.4f, 0.2f);
             foreach (float y in new[] { 0.45f, 0.9f })
                 CreateBox("EastGateRail", new Vector3(15f, y, 0.5f),
-                    new Vector3(0.07f, 0.1f, 3.4f), fenceWood,
-                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
-            foreach (float z in new[] { -0.6f, 0.5f, 1.6f })
-                CreateBox("EastGatePost", new Vector3(15f, 0.55f, z),
-                    new Vector3(0.16f, 1.1f, 0.16f), new Color(0.42f, 0.3f, 0.17f),
-                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+                    new Vector3(0.07f, 0.1f, 2.6f), fenceWood,
+                    removeCollider: true)
+                    .transform.SetParent(gateFill.transform, true);
 
             var gateGO = new GameObject("EastYardGate");
             gateGO.transform.position = new Vector3(15f, 0f, 0.5f);
@@ -1697,8 +1930,8 @@ namespace BillionCansFactory.World
             CreateBox("EastGateSign", new Vector3(14.88f, 1.85f, 0.5f),
                 new Vector3(0.1f, 0.55f, 2.2f), new Color(0.85f, 0.7f, 0.2f),
                 removeCollider: true);
-            AddSign("EastYardSign", "EAST YARD",
-                new Vector3(14.8f, 1.85f, 0.5f), 64,
+            var sign = AddSign("EastYardSign", "EAST YARD 1000",
+                new Vector3(14.8f, 1.85f, 0.5f), 44,
                 new Color(0.16f, 0.12f, 0.05f), yawDegrees: 90f);
             var gateWood = new Color(0.42f, 0.3f, 0.17f);
             foreach (float sz in new[] { -1.35f, 1.35f })
@@ -1720,16 +1953,28 @@ namespace BillionCansFactory.World
                 RequiredProcessed = 300,
                 RequiredZoneId = string.Empty,
             };
-            _eastGate.Setup(requirement, fenceGO, pileGO);
+            _eastGate.Setup(requirement, gateFill, pileGO,
+                new[]
+                {
+                    CreateInvisibleWall("EastYardWestNorth",
+                        new Vector2(15f, -3.9f), new Vector2(0.6f, 6.2f)),
+                    CreateInvisibleWall("EastYardWestSouth",
+                        new Vector2(15f, 2.9f), new Vector2(0.6f, 2.2f)),
+                    CreateInvisibleWall("EastYardNorth",
+                        new Vector2(17.7f, -7f), new Vector2(5.4f, 0.6f)),
+                    _southEastBorder,
+                },
+                sign, "EAST YARD 1000", "EAST YARD");
         }
 
 
         private void BuildWestYard()
         {
-            // Fourth zone (round 2): the richest pile yet (92%
-            // aluminum) on the west side, behind the East Yard in
-            // progression. Same pattern as the other yards: inactive
-            // pile is the lock, fence + gate are the cue.
+            // Fourth zone: rich pile on the west side, behind the
+            // East Yard in progression. Map-fix batch: complete
+            // dressed yard + visible heap from the start; locked =
+            // gate rails shut + invisible enclosure + heap not
+            // collectible. Yard rect x -15.4..-9, z 3.5..13.1.
             var pileGO = new GameObject("WestCanPile");
             pileGO.transform.position = WestPilePos;
             pileGO.SetActive(false); // configure before Awake builds it
@@ -1740,26 +1985,37 @@ namespace BillionCansFactory.World
             _westPile = spawner;
             spawner.ConfigurePile(2.3f, 1f, 12);
             spawner.SetWeights(new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
+            spawner.SetZoneId("west_yard");
             DressPile(pileGO, 95, 999331, 2.3f, 1f,
                 new[] { 0.82f, 0.04f, 0.015f, 0.005f, 0.08f, 0.03f });
             CreatePrim("WestPileRing", PrimitiveType.Cylinder,
                 new Vector3(0f, 0.03f, 0f), new Vector3(5.2f, 0.03f, 5.2f),
                 new Color(0.75f, 0.78f, 0.85f), parent: pileGO.transform,
                 castShadow: false);
+            pileGO.SetActive(true);
 
-            // Removable fence along x = -9 with the gate gap at z = 7.
-            var fenceGO = new GameObject("WestYardFence");
+            CreateYardPad(new Vector2(-12.2f, 8.3f),
+                new Vector2(6.2f, 9.4f));
+            CreateYardRoad(new Vector2(-10.6f, 7.6f),
+                new Vector2(3.4f, 2.2f));
+            CreateLamp(new Vector3(-14.3f, 0f, 4.6f));
+            CreateBox("WestYardCrate1", new Vector3(-14.2f, 0.4f, 12.2f),
+                new Vector3(0.8f, 0.8f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBarrel(new Vector3(-13.3f, 0.5f, 12.4f));
+
+            // Permanent fence: east line with gate gap, north line.
+            CreateFenceRun(new Vector2(-9f, 3.5f), new Vector2(-9f, 5.7f));
+            CreateFenceRun(new Vector2(-9f, 8.3f), new Vector2(-9f, 13.1f));
+            CreateFenceRun(new Vector2(-15.4f, 3.5f),
+                new Vector2(-9f, 3.5f));
+            // Gate rails (hidden once bought).
+            var gateFill = new GameObject("WestGateFill");
             var fenceWood = new Color(0.55f, 0.4f, 0.2f);
-            foreach (float segZ in new[] { 4.4f, 9.6f })
-            {
-                CreateBox("WestFenceSeg", new Vector3(-9f, 0.75f, segZ),
-                    new Vector3(0.35f, 1.5f, 2.8f), fenceWood,
-                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
-            }
             foreach (float y in new[] { 0.45f, 0.9f })
                 CreateBox("WestGateRail", new Vector3(-9f, y, 7f),
                     new Vector3(0.07f, 0.1f, 2.6f), fenceWood,
-                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+                    removeCollider: true)
+                    .transform.SetParent(gateFill.transform, true);
 
             var gateGO = new GameObject("WestYardGate");
             gateGO.transform.position = new Vector3(-9f, 0f, 7f);
@@ -1769,8 +2025,8 @@ namespace BillionCansFactory.World
             CreateBox("WestGateSign", new Vector3(-8.88f, 1.85f, 7f),
                 new Vector3(0.1f, 0.55f, 2.2f), new Color(0.85f, 0.7f, 0.2f),
                 removeCollider: true);
-            AddSign("WestYardSign", "WEST YARD",
-                new Vector3(-8.8f, 1.85f, 7f), 64,
+            var sign = AddSign("WestYardSign", "WEST YARD 2500",
+                new Vector3(-8.8f, 1.85f, 7f), 44,
                 new Color(0.16f, 0.12f, 0.05f), yawDegrees: -90f);
             var gateWood = new Color(0.42f, 0.3f, 0.17f);
             foreach (float sz in new[] { -1.35f, 1.35f })
@@ -1792,7 +2048,17 @@ namespace BillionCansFactory.World
                 RequiredProcessed = 800,
                 RequiredZoneId = "east_yard",
             };
-            _westGate.Setup(requirement, fenceGO, pileGO);
+            _westGate.Setup(requirement, gateFill, pileGO,
+                new[]
+                {
+                    CreateInvisibleWall("WestYardEastNorth",
+                        new Vector2(-9f, 4.6f), new Vector2(0.6f, 2.2f)),
+                    CreateInvisibleWall("WestYardEastSouth",
+                        new Vector2(-9f, 10.7f), new Vector2(0.6f, 4.8f)),
+                    CreateInvisibleWall("WestYardNorth",
+                        new Vector2(-12.2f, 3.5f), new Vector2(6.4f, 0.6f)),
+                },
+                sign, "WEST YARD 2500", "WEST YARD");
         }
 
         private void BuildNorthYard()
@@ -1803,9 +2069,11 @@ namespace BillionCansFactory.World
             // z = -7 from the west perimeter to the factory wall,
             // gate gap at x = -10 on the north road branch; the
             // heap sits well north of the gate so it never blocks
-            // entry. Same pattern as other yards: inactive pile is
-            // the lock, fence + gate are the cue, gate collider
-            // disables on unlock (ZoneGate.RefreshState).
+            // entry. Map-fix batch: complete dressed yard + visible
+            // heap from the start; locked = gate rails shut +
+            // invisible enclosure (incl. the factory-wall corner
+            // gap) + heap not collectible. Yard rect
+            // x -15.4..-4.5, z -14..-7.
             var pileGO = new GameObject("NorthCanPile");
             pileGO.transform.position = NorthPilePos;
             pileGO.SetActive(false); // configure before Awake builds it
@@ -1817,27 +2085,39 @@ namespace BillionCansFactory.World
             spawner.ConfigurePile(2.4f, 1.05f, 14);
             // Al 68 / Pl 10 / Gl 6 / Mixed 6 / Coloured 7 / Damaged 3
             spawner.SetWeights(new[] { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f });
+            spawner.SetZoneId("north_yard");
             DressPile(pileGO, 105, 424243, 2.4f, 1.05f,
                 new[] { 0.68f, 0.10f, 0.06f, 0.06f, 0.07f, 0.03f });
             CreatePrim("NorthPileRing", PrimitiveType.Cylinder,
                 new Vector3(0f, 0.03f, 0f), new Vector3(5.4f, 0.03f, 5.4f),
                 new Color(0.35f, 0.75f, 0.85f), parent: pileGO.transform,
                 castShadow: false);
+            pileGO.SetActive(true);
 
-            // Removable fence along z = -7 (west perimeter x=-15 to
-            // factory wall x=-5) with the gate gap at x = -10.
-            var fenceGO = new GameObject("NorthYardFence");
+            CreateYardPad(new Vector2(-9.95f, -10.5f),
+                new Vector2(10.7f, 6.8f));
+            CreateYardRoad(new Vector2(-10f, -8.2f),
+                new Vector2(2.5f, 2.6f));
+            CreateLamp(new Vector3(-14.3f, 0f, -12.9f));
+            CreateTree(new Vector3(-6f, 0f, -12.9f), 0.95f, 0);
+            CreateBox("NorthYardCrate1", new Vector3(-13.9f, 0.4f, -7.9f),
+                new Vector3(0.8f, 0.8f, 0.8f), new Color(0.6f, 0.45f, 0.25f));
+            CreateBarrel(new Vector3(-13f, 0.5f, -7.8f));
+
+            // Permanent fence along z = -7 (west perimeter to the
+            // factory wall) with the gate gap at x = -10.
+            CreateFenceRun(new Vector2(-15.4f, -7f),
+                new Vector2(-11.3f, -7f));
+            CreateFenceRun(new Vector2(-8.7f, -7f),
+                new Vector2(-4.5f, -7f));
+            // Gate rails (hidden once bought).
+            var gateFill = new GameObject("NorthGateFill");
             var fenceWood = new Color(0.55f, 0.4f, 0.2f);
-            foreach (float segX in new[] { -13.2f, -6.8f })
-            {
-                CreateBox("NorthFenceSeg", new Vector3(segX, 0.75f, -7f),
-                    new Vector3(3.6f, 1.5f, 0.35f), fenceWood,
-                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
-            }
             foreach (float y in new[] { 0.45f, 0.9f })
                 CreateBox("NorthGateRail", new Vector3(-10f, y, -7f),
                     new Vector3(2.6f, 0.1f, 0.07f), fenceWood,
-                    removeCollider: true).transform.SetParent(fenceGO.transform, true);
+                    removeCollider: true)
+                    .transform.SetParent(gateFill.transform, true);
 
             var gateGO = new GameObject("NorthYardGate");
             gateGO.transform.position = NorthGatePos;
@@ -1851,7 +2131,7 @@ namespace BillionCansFactory.World
             CreateBox("NorthGateSign", new Vector3(-10f, 1.85f, -7.12f),
                 new Vector3(2.4f, 0.55f, 0.1f), new Color(0.85f, 0.7f, 0.2f),
                 removeCollider: true);
-            AddSign("NorthYardSign", "NORTH YARD 6000",
+            var sign = AddSign("NorthYardSign", "NORTH YARD 6000",
                 new Vector3(-10f, 1.85f, -6.95f), 44,
                 new Color(0.16f, 0.12f, 0.05f));
             var gateWood = new Color(0.42f, 0.3f, 0.17f);
@@ -1874,7 +2154,20 @@ namespace BillionCansFactory.World
                 RequiredProcessed = 2000,
                 RequiredZoneId = "west_yard",
             };
-            _northGate.Setup(requirement, fenceGO, pileGO);
+            _northGate.Setup(requirement, gateFill, pileGO,
+                new[]
+                {
+                    CreateInvisibleWall("NorthYardSouthWest",
+                        new Vector2(-13.35f, -7f), new Vector2(4.1f, 0.6f)),
+                    CreateInvisibleWall("NorthYardSouthEast",
+                        new Vector2(-6.6f, -7f), new Vector2(4.2f, 0.6f)),
+                    // Corner gap between factory left wall front
+                    // end and the fence line; opens with the yard
+                    // as a side entrance to the factory west end.
+                    CreateInvisibleWall("NorthYardEastGap",
+                        new Vector2(-4.5f, -7.9f), new Vector2(0.6f, 1.8f)),
+                },
+                sign, "NORTH YARD 6000", "NORTH YARD");
         }
 
         private void BuildMachinePanel()
@@ -1905,19 +2198,13 @@ namespace BillionCansFactory.World
             var cycle = cycleGO.AddComponent<DayNightCycle>();
             cycle.Init(_sun, _mainCamera);
 
-            // Factory ambience: spatial hum at the middle of the
-            // line, heard as the player approaches the machines.
-            var humGO = new GameObject("FactoryAmbience");
-            humGO.transform.position = new Vector3(7f, 1.5f, -10f);
-            var hum = humGO.AddComponent<AudioSource>();
-            hum.clip = AudioManager.MachineHumClip;
-            hum.loop = true;
-            hum.playOnAwake = false;
-            hum.spatialBlend = 1f;
-            hum.minDistance = 3f;
-            hum.maxDistance = 22f;
-            hum.volume = 0.55f;
-            if (hum.clip != null) hum.Play();
+            // Machine ambience (map-fix batch): per-machine quiet
+            // loops that sound only while that machine is actually
+            // processing. Replaces the old always-on factory hum
+            // (user: the sorter sound is annoying and never stops).
+            var ambienceGO = new GameObject("MachineAmbience");
+            ambienceGO.AddComponent<MachineAmbience>()
+                .Bind(_factoryMachines);
         }
 
         /// <summary>Offline earnings (round 2): hired workers keep
@@ -2029,6 +2316,43 @@ namespace BillionCansFactory.World
             _truck.Bind(_packer);
         }
 
+        /// <summary>Move the player to spawn without the
+        /// CharacterController sweeping through walls on the way.</summary>
+        private void TeleportPlayerToSpawn()
+        {
+            if (_playerTransform == null) return;
+            if (_controller != null) _controller.enabled = false;
+            _playerTransform.position = playerStart;
+            if (_controller != null) _controller.enabled = true;
+        }
+
+        /// <summary>Is a position inside the playable map (map-fix
+        /// batch boundary polygon) and not inside a locked yard or
+        /// behind the factory walls? Used to sanitise restored
+        /// save positions from before the boundary existed.</summary>
+        private static bool IsInsidePlayable(Vector3 p)
+        {
+            bool inMain = p.x >= -15.4f && p.x <= 20.4f &&
+                p.z >= -14f && p.z <= 13.1f;
+            bool inFactoryEast = p.x > 20.4f && p.x <= 25.2f &&
+                p.z >= -14f && p.z <= -7f;
+            if (!inMain && !inFactoryEast) return false;
+            // Behind the factory back wall / inside the shell walls.
+            if (p.z < -12.5f && p.x > -4.5f) return false;
+            var unlocks = ServiceRegistry.Get<UnlockService>();
+            bool Locked(string zone) =>
+                !(unlocks?.IsUnlocked(zone) ?? false);
+            if (Locked("south_yard") && p.x > 6f && p.z > 4f)
+                return false;
+            if (Locked("east_yard") && p.x > 15f &&
+                p.z > -7f && p.z <= 4f) return false;
+            if (Locked("west_yard") && p.x < -9f && p.z > 3.5f)
+                return false;
+            if (Locked("north_yard") && p.x < -4.5f && p.z < -7f)
+                return false;
+            return true;
+        }
+
         /// <summary>Batch D prestige (confirmed in the shop dialog):
         /// coins/upgrades/workers/zones/missions reset; the billion
         /// counter is LIFETIME and never resets — the requirement is
@@ -2063,6 +2387,10 @@ namespace BillionCansFactory.World
             _eastGate?.RefreshState();
             _westGate?.RefreshState();
             _northGate?.RefreshState();
+            // Map-fix batch: zones just relocked with invisible
+            // enclosures — never leave the player trapped inside
+            // one. Prestige restarts at spawn.
+            TeleportPlayerToSpawn();
             // Batch E: machine levels are upgrades — they reset too;
             // any company contract is dropped.
             foreach (var machine in _factoryMachines)
@@ -2417,7 +2745,13 @@ namespace BillionCansFactory.World
                     data.playerPosition[0], data.playerPosition[1], data.playerPosition[2]);
                 // A standing player saves y = 0; only a clearly
                 // below-ground position is a fall — reset those to spawn.
-                _playerTransform.position = saved.y < -0.5f ? playerStart : saved;
+                // Map-fix batch: a save from before the invisible
+                // boundary may sit outside the map or inside a yard
+                // that is locked in this save — spawn instead of
+                // trapping the player.
+                _playerTransform.position =
+                    saved.y < -0.5f || !IsInsidePlayable(saved)
+                        ? playerStart : saved;
             }
             if (_inventory != null)
             {
